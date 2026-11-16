@@ -3776,7 +3776,6 @@ class M_Stockopname extends CI_Model
         $start = max(0, (int)($post['start'] ?? 0));
 
         $columns = [
-            'kode_barang',
             'nama_barang',
             'expired_date',
             'qty',
@@ -3788,7 +3787,7 @@ class M_Stockopname extends CI_Model
             'id',
             'id',
         ];
-        $orderIndex = (int)($post['order'][0]['column'] ?? 1);
+        $orderIndex = (int)($post['order'][0]['column'] ?? 0);
         $orderColumn = $columns[$orderIndex] ?? 'nama_barang';
         $orderDir = strtolower((string)($post['order'][0]['dir'] ?? 'asc')) === 'desc' ? 'DESC' : 'ASC';
         $filterByMasterQr = ($qrcodeStatus === 'mismatch');
@@ -3842,6 +3841,72 @@ class M_Stockopname extends CI_Model
             'recordsFiltered' => $recordsFiltered,
             'data' => $rows,
         ];
+    }
+
+    /**
+     * Mengambil seluruh data Master Opname beserta status QR Code dan kesesuaian terhadap Data Master Barang untuk keperluan Export Excel.
+     */
+    public function get_master_opname_export_rows($qtyMode = 'positive', $zahirCatalog = null, $search = '', $qrcodeStatus = '')
+    {
+        if (!$this->db->table_exists($this->masterTable)) {
+            return [];
+        }
+
+        $search = trim((string)$search);
+        $qrcodeStatus = trim((string)$qrcodeStatus);
+        $filterByMasterQr = ($qrcodeStatus === 'mismatch');
+
+        $this->master_barang_select(false);
+        $this->master_barang_qty_filter($qtyMode);
+        $this->master_barang_search($search);
+        if (!$filterByMasterQr && $qrcodeStatus !== '') {
+            $this->master_barang_qrcode_filter($qrcodeStatus);
+        }
+        $this->db->order_by('nama_barang', 'ASC');
+        $this->db->order_by('expired_date', 'ASC');
+        $this->db->order_by('id', 'ASC');
+
+        $rows = $this->db->get()->result_array();
+        if (empty($rows)) {
+            return [];
+        }
+
+        $this->enrich_master_barang_rows($rows);
+        $variants = $this->catalog_qrcode_variants(array_column($rows, 'catalog_id'));
+        $dirCache = [];
+
+        foreach ($rows as &$row) {
+            $savedQr = $variants[(int)($row['catalog_id'] ?? 0) . '|' . ($row['expired_date'] ?? '')] ?? null;
+            $expectedQrcode = $savedQr ? trim((string)$savedQr['qrcode_file']) : '';
+            $row['qrcode_variant_saved'] = $savedQr ? 1 : 0;
+
+            $fileExists = false;
+            if ($expectedQrcode !== '') {
+                $dir = dirname($expectedQrcode);
+                if (!isset($dirCache[$dir])) {
+                    $fullDir = FCPATH . $dir;
+                    $dirCache[$dir] = is_dir($fullDir) ? array_flip(scandir($fullDir) ?: []) : [];
+                }
+                $fileExists = isset($dirCache[$dir][basename($expectedQrcode)]);
+            }
+
+            $row['qrcode_ready'] = $savedQr && $savedQr['qrcode_file'] === $expectedQrcode
+                && $savedQr['qrcode_value'] === 'MB|' . (int)($row['catalog_id'] ?? 0) . '|' . ($row['expired_date'] ?? '')
+                && $fileExists ? 1 : 0;
+
+            $sync = $this->master_barang_sync_status($row, $zahirCatalog);
+            $row['sync_status'] = $sync['status'];
+            $row['sync_reason'] = $sync['reason'];
+        }
+        unset($row);
+
+        if ($filterByMasterQr) {
+            $rows = array_values(array_filter($rows, function ($row) {
+                return in_array($row['sync_status'] ?? '', ['not_in_local', 'name_mismatch', 'not_in_zahir', 'pair_missing'], true);
+            }));
+        }
+
+        return $rows;
     }
 
     /**
@@ -4279,6 +4344,99 @@ class M_Stockopname extends CI_Model
         }
 
         return ['status' => true, 'message' => 'QR Code berhasil dihapus.'];
+    }
+
+    public function delete_all_catalog_qrcode($actor = '')
+    {
+        $hasCatalogQrTable = $this->db->table_exists('stockopname_catalog_qrcode');
+        $hasMasterTable = $this->db->table_exists('tb_master_barang_all');
+        $hasIssueTable = $this->db->table_exists('stockopname_catalog_qr_issue');
+        $hasQueueTable = $this->db->table_exists('stockopname_print_queue');
+
+        $filesToDelete = [];
+
+        // 1. Kumpulkan semua path file QR dari database
+        if ($hasCatalogQrTable) {
+            $records = $this->db->select('qrcode_file')->get('stockopname_catalog_qrcode')->result_array();
+            foreach ($records as $row) {
+                if (!empty($row['qrcode_file'])) {
+                    $filesToDelete[] = FCPATH . ltrim($row['qrcode_file'], '/\\');
+                }
+            }
+        }
+
+        // 2. Scan file fisik MB_*.png di direktori assets/qrcode/stockopname/ untuk memastikan seluruh file terhapus
+        $globFiles = glob(FCPATH . 'assets/qrcode/stockopname/MB_*.png') ?: [];
+        foreach ($globFiles as $gf) {
+            if (is_file($gf)) {
+                $filesToDelete[] = $gf;
+            }
+        }
+
+        $filesToDelete = array_values(array_unique($filesToDelete));
+        $deletedFiles = 0;
+
+        // 3. Eksekusi database secara transaksional
+        $this->db->trans_begin();
+
+        $deletedRows = 0;
+        if ($hasCatalogQrTable) {
+            $deletedRows = (int)$this->db->count_all_results('stockopname_catalog_qrcode');
+            $this->db->empty_table('stockopname_catalog_qrcode');
+        }
+
+        // Reset kolom qrcode di tabel master barang katalog
+        if ($hasMasterTable) {
+            $this->db->update('tb_master_barang_all', ['qrcode' => null]);
+        }
+
+        // Kosongkan antrian cetak jika tabel print queue ada
+        if ($hasQueueTable) {
+            $this->db->empty_table('stockopname_print_queue');
+        }
+
+        // Catat riwayat pada tabel issue log
+        if ($hasIssueTable) {
+            $this->db->insert('stockopname_catalog_qr_issue', [
+                'catalog_id'    => 0,
+                'expired_date'  => '1970-01-01',
+                'operation'     => 'delete_all',
+                'actor'         => mb_substr((string)$actor, 0, 128, 'UTF-8'),
+                'reason'        => 'Dihapus oleh Superadmin (hapus semua QR Code)',
+                'previous_file' => null,
+                'qrcode_file'   => '',
+                'qrcode_value'  => '',
+                'issued_at'     => gmdate('Y-m-d H:i:s'),
+            ]);
+        }
+
+        if ($this->db->trans_status() === false) {
+            $this->db->trans_rollback();
+            return [
+                'status'  => false,
+                'message' => 'Gagal menghapus data QR Code di database.'
+            ];
+        }
+
+        $this->db->trans_commit();
+
+        // 4. Hapus file fisik setelah database berhasil di-commit
+        foreach ($filesToDelete as $file) {
+            if (is_file($file)) {
+                if (@unlink($file)) {
+                    $deletedFiles++;
+                }
+            }
+        }
+
+        return [
+            'status'  => true,
+            'message' => 'Berhasil menghapus seluruh data QR Code master barang (' . $deletedRows . ' data, ' . $deletedFiles . ' file fisik).',
+            'data'    => [
+                'deleted_rows'  => $deletedRows,
+                'deleted_files' => $deletedFiles,
+            ]
+        ];
     }
 
     public function master_import_fields()

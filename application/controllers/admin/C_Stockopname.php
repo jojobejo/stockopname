@@ -2566,6 +2566,141 @@ class C_Stockopname extends CI_Controller
         $this->master_barang_list_response('zero');
     }
 
+    public function export_master_opname_excel()
+    {
+        $this->render_master_opname_excel_export('positive');
+    }
+
+    public function export_master_opname_qty_zero_excel()
+    {
+        $this->render_master_opname_excel_export('zero');
+    }
+
+    private function master_opname_qrcode_status_label($status)
+    {
+        $labels = [
+            'generated' => 'QR Siap (Sesuai)',
+            'not_generated' => 'QR Belum Dibuat (Sesuai)',
+            'file_missing' => 'File QR Hilang (Sesuai)',
+            'not_in_local' => 'Tidak Sesuai - Barang Lokal Tidak Ditemukan',
+            'name_mismatch' => 'Tidak Sesuai - Nama Barang Berbeda',
+            'not_in_zahir' => 'Tidak Sesuai - Tidak Ada di LOT Zahir',
+            'pair_missing' => 'Tidak Sesuai - Barang & Expired Date Tidak Tersedia',
+            'unverified' => 'Sumber Zahir Belum Terverifikasi',
+        ];
+
+        return $labels[$status] ?? 'Sumber Zahir Belum Terverifikasi';
+    }
+
+    private function master_opname_conformity_label($status)
+    {
+        if (in_array($status, ['generated', 'not_generated', 'file_missing'], true)) {
+            return 'Sesuai';
+        }
+        if (in_array($status, ['not_in_local', 'name_mismatch', 'not_in_zahir', 'pair_missing'], true)) {
+            return 'Tidak Sesuai';
+        }
+        return 'Belum Terverifikasi';
+    }
+
+    private function render_master_opname_excel_export($qtyMode = 'positive')
+    {
+        $this->require_superadmin_master_opname();
+        session_write_close();
+        @set_time_limit(0);
+
+        $search = trim((string)$this->input->get('search', true));
+        $qrcodeStatus = trim((string)$this->input->get('qrcode_status', true));
+
+        $this->load->library('Zahir_lot_catalog');
+        $catalog = $this->zahir_lot_catalog->rows(false);
+        $byName = null;
+        if (!empty($catalog['status']) && empty($catalog['stale']) && empty($catalog['cached'])) {
+            $byName = [];
+            foreach ($catalog['data'] as $item) {
+                $normName = $this->stockopname->normalized_master_name($item['nama_barang'] ?? '');
+                if ($normName !== '') {
+                    $byName[$normName][] = $item;
+                }
+                $code = strtoupper(trim((string)($item['kode_barang'] ?? '')));
+                if ($code !== '') {
+                    $byName[$code][] = $item;
+                }
+            }
+        }
+
+        $rawRows = $this->stockopname->get_master_opname_export_rows($qtyMode, $byName, $search, $qrcodeStatus);
+        $rows = array_map(function ($row) {
+            $syncStatus = (string)($row['sync_status'] ?? 'unverified');
+            return [
+                'nama_barang' => $row['nama_barang'] ?? '',
+                'expired_date' => $this->excel_date_value($row['expired_date'] ?? ''),
+                'qty' => (int)($row['qty'] ?? 0),
+                'qty_pcs' => (int)($row['qty_pcs'] ?? 0),
+                'qty_box' => (int)($row['qty_box'] ?? 0),
+                'pending_qty' => (int)($row['pending_qty'] ?? 0),
+                'pending_qty_box' => (int)($row['pending_qty_box'] ?? 0),
+                'pending_qty_pcs' => (int)($row['pending_qty_pcs'] ?? 0),
+                'status_qrcode' => $this->master_opname_qrcode_status_label($syncStatus),
+                'kesesuaian_master_barang' => $this->master_opname_conformity_label($syncStatus),
+                'keterangan_status' => $row['sync_reason'] ?? '',
+            ];
+        }, $rawRows);
+
+        $isZero = ($qtyMode === 'zero');
+        $section = [
+            'title' => $isZero ? 'Data Master Opname Qty 0' : 'Data Master Opname',
+            'headers' => [
+                'nama_barang' => 'Nama Barang',
+                'expired_date' => 'Expired Date',
+                'qty' => 'Qty',
+                'qty_pcs' => 'Qty Pcs',
+                'qty_box' => 'Qty Box',
+                'pending_qty' => 'Qty Pending',
+                'pending_qty_box' => 'Pending Box',
+                'pending_qty_pcs' => 'Pending Pcs',
+                'status_qrcode' => 'Status QR Code',
+                'kesesuaian_master_barang' => 'Kesesuaian Master Barang',
+                'keterangan_status' => 'Keterangan Status Master Barang',
+            ],
+            'rows' => $rows,
+            'sheet' => $isZero ? 'Master Opname Qty 0' : 'Master Opname',
+            'filename' => $isZero ? 'Data_Master_Opname_Qty_0' : 'Data_Master_Opname',
+        ];
+
+        $sections = [$section];
+        $safeFilename = preg_replace('/[^A-Za-z0-9_-]+/', '_', $section['filename']);
+        $safeFilename = trim($safeFilename, '_') ?: 'data_master_opname';
+
+        if (!is_file(APPPATH . 'third_party/PhpSpreadsheet/src/Bootstrap.php')) {
+            $this->excel_output_html($safeFilename . '_' . date('Ymd_His') . '.xls', $sections);
+        }
+
+        require_once APPPATH . 'libraries/PhpSpreadsheet.php';
+
+        $ps = new PhpSpreadsheetLib();
+        $spreadsheet = $ps->spreadsheet();
+
+        foreach ($sections as $index => $sec) {
+            $sheet = $index === 0 ? $spreadsheet->getActiveSheet() : $spreadsheet->createSheet();
+            $this->excel_fill_sheet($sheet, $sec['sheet'], $sec['headers'], $sec['rows']);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
+
+        while (ob_get_level()) {
+            ob_end_clean();
+        }
+
+        $filename = $safeFilename . '_' . date('Ymd_His') . '.xlsx';
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $filename . '"');
+        header('Cache-Control: max-age=0');
+        $writer = $ps->writer($spreadsheet);
+        $writer->save('php://output');
+        exit;
+    }
+
     private function master_barang_list_response($qtyMode)
     {
         if (!$this->is_superadmin() && !$this->is_admin_stockopname()) {
@@ -3266,6 +3401,21 @@ class C_Stockopname extends CI_Controller
 
         $result = $this->stockopname->delete_catalog_qrcode($id, $expiredDate, (string)$this->session->userdata('username'));
         return $this->json(!empty($result['status']), $result['message'] ?? 'QR Code berhasil dihapus.', $result);
+    }
+
+    public function ajax_delete_all_catalog_qrcode()
+    {
+        if (!$this->is_superadmin()) {
+            return $this->json(false, 'Hanya Superadmin yang memiliki hak akses menghapus semua QR Code.');
+        }
+        if (!$this->master_action_allowed()) {
+            return $this->json(false, 'Request atau token keamanan tidak valid.');
+        }
+
+        $actor = (string)$this->session->userdata('username');
+        $result = $this->stockopname->delete_all_catalog_qrcode($actor);
+
+        return $this->json(!empty($result['status']), $result['message'] ?? 'Semua QR Code berhasil dihapus.', $result['data'] ?? []);
     }
 
     public function ajax_regenerate_catalog_qrcode()

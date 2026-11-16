@@ -148,6 +148,9 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                             <button type="button" class="btn btn-success btn-sm" id="btnSyncMasterBarang">
                                 <i class="fas fa-sync"></i> Sinkronkan dengan Master Barang
                             </button>
+                            <button type="button" class="btn btn-outline-success btn-sm js-export-master-opname">
+                                <i class="fas fa-file-excel"></i> Export Excel Master Opname
+                            </button>
                         </div>
                         <div id="masterImportResult" role="status" class="mt-2"></div>
                     </div></div>
@@ -220,7 +223,7 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                             <div class="mb-panel-header">
                                 <h2 class="mb-panel-title"><?= html_escape($tableTitle) ?></h2>
                                 <div class="mb-filter">
-                            <input type="search" class="form-control form-control-sm" id="mbSearch" placeholder="Cari nama, kode, expired date">
+                            <input type="search" class="form-control form-control-sm" id="mbSearch" placeholder="Cari nama, expired date">
                                     <label for="mbStatusFilter" class="mb-0">Filter Status</label>
                                     <select id="mbStatusFilter" class="form-control form-control-sm" style="max-width:235px">
                                         <option value="">Semua</option>
@@ -228,6 +231,9 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                                         <option value="pending">Belum Digenerate</option>
                                         <option value="mismatch">Tidak Ada Kesesuaian Data</option>
                                     </select>
+                                    <button type="button" class="btn btn-success btn-sm js-export-master-opname">
+                                        <i class="fas fa-file-excel"></i> Export Excel
+                                    </button>
                                 </div>
                             </div>
                             <div class="mb-table-wrap">
@@ -235,7 +241,6 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                                 <table class="table table-sm table-hover table-bordered w-100" id="tableMasterBarang">
                                     <thead>
                                         <tr>
-                                            <th>Kode Barang</th>
                                             <th>Nama Barang</th>
                                             <th>Expired Date</th>
                                             <th>Qty</th>
@@ -576,6 +581,21 @@ window.addEventListener('load', function () {
             $btn.prop('disabled', false).html(origHtml);
         });
     });
+
+    $('.js-export-master-opname').on('click', function () {
+        var baseUrl = '<?= base_url($routeBase . '/export-excel') ?>';
+        var params = [];
+        var statusVal = $('#mbStatusFilter').length ? $.trim($('#mbStatusFilter').val()) : '';
+        var searchVal = $('#mbSearch').length ? $.trim($('#mbSearch').val()) : '';
+        if (statusVal !== '') {
+            params.push('qrcode_status=' + encodeURIComponent(statusVal));
+        }
+        if (searchVal !== '') {
+            params.push('search=' + encodeURIComponent(searchVal));
+        }
+        window.location.href = baseUrl + (params.length ? '?' + params.join('&') : '');
+    });
+
     var selectedId = null;
     var selectedPrintIds = {};
     $('#btnGenerateQrBatch').closest('.mb-panel').hide();
@@ -620,7 +640,6 @@ window.addEventListener('load', function () {
             }
         },
         columns: [
-            {data: 'kode_barang', render: function (value) { return displayValue(value); }},
             {data: 'nama_barang'},
             {data: 'expired_date', render: function (value) { return formatExpiredDate(value); }},
             {data: 'qty', render: function (value) { return formatNumber(value); }},

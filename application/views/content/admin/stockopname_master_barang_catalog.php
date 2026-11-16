@@ -46,6 +46,7 @@ $isSuperadmin = isset($is_superadmin) ? !empty($is_superadmin) : (strtolower(tri
                                 <button type="button" class="btn btn-outline-warning btn-sm" id="reassignMissingCatalogQr"><i class="fas fa-redo mr-1" aria-hidden="true"></i>Reassign All QR Hilang</button>
                                 <?php if ($isSuperadmin): ?>
                                     <button type="button" class="btn btn-warning btn-sm" id="btnRegenerateAllCatalogQr"><i class="fas fa-sync-alt mr-1"></i> Generate Ulang Semua QR</button>
+                                    <button type="button" class="btn btn-danger btn-sm" id="btnDeleteAllCatalogQr"><i class="fas fa-trash-alt mr-1"></i> Hapus Semua QR Code</button>
                                 <?php endif; ?>
                                 <span id="generateAllProgress" role="status" class="small text-muted font-weight-bold"></span>
                                 <label for="filterQrStatus" class="mb-0 ml-auto">Status QR</label>
@@ -63,7 +64,6 @@ $isSuperadmin = isset($is_superadmin) ? !empty($is_superadmin) : (strtolower(tri
                                     <thead>
                                         <tr>
                                             <th style="width:36px"><input type="checkbox" id="selectPageCards" title="Centang semua QR siap di halaman ini" aria-label="Centang semua QR siap di halaman ini"></th>
-                                            <th>Kode Barang</th>
                                             <th>Nama Barang</th>
                                             <th>Expired Date</th>
                                             <th>Aksi QR</th>
@@ -464,10 +464,9 @@ window.addEventListener('load', function () {
                 if (type !== 'display') { return ''; }
                 var ready = readyVariants(row);
                 var checked = ready.length > 0 && ready.every(function (variant) { return !!selectedCards[cardKey(variant)]; });
-                return '<input type="checkbox" class="select-stock-card" aria-label="Pilih kartu ' + esc(row.kode_barang) + '"' +
+                return '<input type="checkbox" class="select-stock-card" aria-label="Pilih kartu ' + esc(row.nama_barang) + '"' +
                     (checked ? ' checked' : '') + (ready.length ? '' : ' disabled title="Generate QR dahulu"') + '>';
             }},
-            {data: 'kode_barang', render: $.fn.dataTable.render.text()},
             {data: 'nama_barang', render: $.fn.dataTable.render.text()},
             {data: 'expired_date', render: function (value, type) {
                 if (!value) { return '-'; }
@@ -487,9 +486,9 @@ window.addEventListener('load', function () {
                         return buttons;
                     }
                     if (variant.qrcode_status === 'not_in_local' || variant.qrcode_status === 'name_mismatch' || variant.qrcode_status === 'unverified') {
-                        return '<div class="text-muted small">' + esc(variant.kode_barang) + ': verifikasi data dahulu</div>';
+                        return '<div class="text-muted small">Verifikasi data dahulu</div>';
                     }
-                    return '<button type="button" class="btn btn-outline-primary btn-xs generate-catalog-qr m-1" data-id="' + esc(variant.catalog_id || '') + '" data-code="' + esc(variant.kode_barang) + '" data-name="' + esc(variant.nama_barang) + '" data-expired="' + esc(variant.expired_date) + '">Generate ' + esc(variant.kode_barang) + '</button>';
+                    return '<button type="button" class="btn btn-outline-primary btn-xs generate-catalog-qr m-1" data-id="' + esc(variant.catalog_id || '') + '" data-code="' + esc(variant.kode_barang) + '" data-name="' + esc(variant.nama_barang) + '" data-expired="' + esc(variant.expired_date) + '">Generate QR</button>';
                 }).join('');
             }},
             {data: 'qrcode_status', render: function (value, type, row) {
@@ -506,7 +505,7 @@ window.addEventListener('load', function () {
                         reason = '';
                     }
                     var reasonHtml = reason ? '<div class="small text-muted">' + esc(reason) + '</div>' : '';
-                    return '<div class="mb-1"><span class="badge badge-' + badge + '">' + esc(variant.kode_barang) + ': ' + esc(labels[variant.qrcode_status] || 'Belum terverifikasi') + '</span>' + reasonHtml + '</div>';
+                    return '<div class="mb-1"><span class="badge badge-' + badge + '">' + esc(labels[variant.qrcode_status] || 'Belum terverifikasi') + '</span>' + reasonHtml + '</div>';
                 }).join('');
             }}
         ],
@@ -695,10 +694,10 @@ window.addEventListener('load', function () {
         if (repair && !window.confirm('Pulihkan semua file QR yang hilang pada katalog aktif? QR yang masih tersedia akan dilewati.')) { return; }
         var offset = 0, fingerprint = '', counts = {success: 0, skipped: 0, failed: 0}, errors = [];
         catalogBatchBusy = true;
-        $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr').prop('disabled', true);
+        $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr,#btnDeleteAllCatalogQr').prop('disabled', true);
         function finish() {
             catalogBatchBusy = false;
-            $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr').prop('disabled', false);
+            $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr,#btnDeleteAllCatalogQr').prop('disabled', false);
             selectedCards = {};
             table.ajax.reload(null, false);
             loadPrintQueue();
@@ -735,11 +734,11 @@ window.addEventListener('load', function () {
         if (!window.confirm('Generate ulang SEMUA QR Code katalog? Proses berjalan per batch (maks 100 per batch) dan QR lama akan diperbarui.')) { return; }
         var offset = 0, counts = {success: 0, skipped: 0, failed: 0}, errors = [];
         catalogBatchBusy = true;
-        $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr').prop('disabled', true);
+        $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr,#btnDeleteAllCatalogQr').prop('disabled', true);
 
         function finishRegenerate() {
             catalogBatchBusy = false;
-            $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr').prop('disabled', false);
+            $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr,#btnDeleteAllCatalogQr').prop('disabled', false);
             selectedCards = {};
             table.ajax.reload(null, false);
             loadPrintQueue();
@@ -787,6 +786,65 @@ window.addEventListener('load', function () {
         }
 
         runBatch();
+    });
+
+    // Hapus Semua QR Code Katalog Khusus Superadmin
+    $('#btnDeleteAllCatalogQr').on('click', function () {
+        if (!isSuperadmin || catalogBatchBusy) { return; }
+
+        function executeDeleteAllQr() {
+            catalogBatchBusy = true;
+            $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr,#btnDeleteAllCatalogQr').prop('disabled', true);
+            var $btn = $('#btnDeleteAllCatalogQr');
+            var originalBtnHtml = $btn.html();
+            $btn.html('<i class="fas fa-spinner fa-spin mr-1"></i> Menghapus...');
+            $('#generateAllProgress').text('Menghapus semua file & data QR Code...');
+
+            $.post('<?= base_url('admin/stockopname/master_barang/delete-all-qrcode') ?>', secureQrData({
+                action_token: actionToken
+            }), function (res) {
+                if (res.csrf) { qrCsrf = res.csrf; }
+                if (!res.status) {
+                    alertMessage('error', res.message || 'Gagal menghapus semua QR Code.');
+                    return;
+                }
+                alertMessage('success', res.message || 'Semua QR Code berhasil dihapus.');
+            }, 'json').fail(function (xhr) {
+                alertMessage('error', (xhr.responseJSON && xhr.responseJSON.message) || 'Koneksi terputus saat menghapus semua QR Code.');
+            }).always(function () {
+                catalogBatchBusy = false;
+                $('#generateAllCatalogQr,#reassignMissingCatalogQr,#btnRegenerateAllCatalogQr,#btnDeleteAllCatalogQr').prop('disabled', false);
+                $btn.html(originalBtnHtml);
+                $('#generateAllProgress').text('');
+                selectedCards = {};
+                table.ajax.reload(null, false);
+                loadPrintQueue();
+            });
+        }
+
+        var confirmTitle = 'Hapus Semua QR Code Master Barang?';
+        var confirmText = 'PERINGATAN: Semua file fisik QR Code yang telah dibuat dan data QR Code pada master barang akan dihapus permanen. Status barang akan kembali menjadi Belum Digenerate. Tindakan ini hanya dapat dilakukan oleh Superadmin.';
+
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({
+                title: confirmTitle,
+                text: confirmText,
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#dc3545',
+                cancelButtonColor: '#6c757d',
+                confirmButtonText: '<i class="fas fa-trash-alt mr-1"></i> Ya, Hapus Semua QR!',
+                cancelButtonText: 'Batal'
+            }).then(function (result) {
+                if (result.isConfirmed) {
+                    executeDeleteAllQr();
+                }
+            });
+        } else {
+            if (window.confirm(confirmTitle + '\n\n' + confirmText)) {
+                executeDeleteAllQr();
+            }
+        }
     });
 
     $('#generateAllCatalogQr').on('click', function () { runCatalogQrBatch('<?= base_url('admin/stockopname/master_barang/generate-all-qrcode') ?>', false); });
