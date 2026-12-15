@@ -38,3 +38,5 @@ user_guide_src/cilexer/pycilexer.egg-info/*
 /database/backups/
 # Explicit database export requested for versioning.
 !/db/kiucoid_karismaerp(1).sql
+# Local SSO secret override
+application/config/portal_sso.local.php

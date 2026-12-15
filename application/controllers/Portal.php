@@ -72,7 +72,7 @@ class Portal extends CI_Controller
             ],
             [
                 'name' => 'Stockopname',
-                'url' => 'https://stockopname.karismaerp.com',
+                'url' => 'https://stockopname.karismaerp.com/sso/login',
                 'icon' => 'fa-boxes',
                 'description' => 'Stock counting and inventory reconciliation.',
                 'accent' => '#14b8a6',

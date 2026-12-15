@@ -59,9 +59,19 @@ $route['translate_uri_dashes'] = FALSE;
 $route['portal'] = 'Portal/index';
 $route['auth'] = 'Auth/index';
 
-//Auth Login
+//Auth Login & Portal SSO
 $route['process']                                   = 'Auth/process';
 $route['logout']                                    = 'Auth/logout';
+$route['auth/logout']                               = 'Auth/logout';
+$route['sso/logout']                                = 'Auth/logout';
+$route['sso/login']                                 = 'Auth/sso_login';
+$route['sso/start']                                 = 'Auth/sso_login';
+$route['auth/sso/start']                            = 'Auth/sso_login';
+$route['sso/callback']                              = 'Auth/sso_callback';
+$route['auth/sso/callback']                         = 'Auth/sso_callback';
+$route['sso/check']                                 = 'Auth/sso_check';
+$route['sso/modules/sync']                          = 'Auth/sso_sync_modules';
+$route['api/session']                               = 'Auth/api_session';
 $route['dashboard']                                 = 'Dashboard/index';
 $route['admin/stockopname']                        = 'admin/C_Stockopname/index';
 $route['admin/stockopname/monitoring']             = 'admin/C_Stockopname/monitoring';

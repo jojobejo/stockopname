@@ -57,6 +57,7 @@ $isSuperadmin = isset($is_superadmin) ? !empty($is_superadmin) : (strtolower(tri
                             <div class="d-flex align-items-center flex-wrap mb-2" style="gap:8px">
                                 <button type="button" class="btn btn-info btn-sm" id="btnAddToQueue" disabled><i class="fas fa-plus-circle mr-1"></i> Masukkan Antrian (<span id="queueSelectedCount">0</span>)</button>
                                 <button type="button" class="btn btn-success btn-sm" id="printSelectedCards" disabled><i class="fas fa-print mr-1"></i> Cetak Tercentang (<span id="selectedCardCount">0</span>)</button>
+                                <button type="button" class="btn btn-outline-secondary btn-sm" id="clearSelectedCards" disabled><i class="far fa-square mr-1"></i> Hilangkan Centang Semua</button>
                                 <button type="button" class="btn btn-primary btn-sm" id="printAllCards" disabled><i class="fas fa-print mr-1"></i> Cetak Semua QR Siap (<span id="allReadyCount">0</span>)</button>
                             </div>
                             <div class="table-responsive">
@@ -206,7 +207,7 @@ window.addEventListener('load', function () {
         var count = Object.keys(selectedCards).length;
         $('#selectedCardCount').text(count);
         $('#queueSelectedCount').text(count);
-        $('#printSelectedCards,#printStockCardWidget,#btnAddToQueue').prop('disabled', count === 0);
+        $('#printSelectedCards,#printStockCardWidget,#btnAddToQueue,#clearSelectedCards').prop('disabled', count === 0);
         $('#allReadyCount').text(readyCount);
         $('#printAllCards').prop('disabled', readyCount === 0);
         var current = api.rows({page: 'current'}).data().toArray().filter(function (row) { return readyVariants(row).length > 0; });
@@ -588,6 +589,18 @@ window.addEventListener('load', function () {
             });
             $(this.node()).find('.select-stock-card').prop('checked', checked);
         });
+        updateSelectionUi();
+    });
+
+    // Hilangkan semua centang barang terpilih di seluruh halaman
+    $('#clearSelectedCards').on('click', function () {
+        if (!Object.keys(selectedCards).length) { return; }
+        selectedCards = {};
+        if (table) {
+            table.rows({page: 'current'}).every(function () {
+                $(this.node()).find('.select-stock-card').prop('checked', false);
+            });
+        }
         updateSelectionUi();
     });
 

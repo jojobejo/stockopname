@@ -29,10 +29,10 @@ $printDate = static function ($value) {
         .sheet{width:200mm;height:287mm;margin:0 auto 8mm;background:#fff;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(5,minmax(0,1fr));gap:2mm;break-after:page;page-break-after:always}
         .sheet:last-child{break-after:auto;page-break-after:auto}
         .stock-card{min-width:0;min-height:0;border:1px solid #1f2937;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden;break-inside:avoid;page-break-inside:avoid}
-        .stock-card-name{width:100%;height:12mm;padding:1.2mm 1.5mm .5mm;font-size:7.5pt;font-weight:700;line-height:1.15;overflow:hidden;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center}
-        .stock-card-qr{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
-        .stock-card-qr img{display:block;width:35mm;height:35mm;object-fit:contain}
-        .stock-card-date{width:100%;min-height:6mm;display:flex;align-items:center;justify-content:center;border-top:1px solid #1f2937;padding:.5mm 1mm;font-size:7pt;font-weight:700;line-height:1.1}
+        .stock-card-name{width:100%;max-height:8.5mm;padding:.7mm 1.2mm 0;font-size:9.5pt;font-weight:700;line-height:1.06;overflow:hidden;overflow-wrap:anywhere;text-align:center}
+        .stock-card-qr{flex:1;min-height:0;width:100%;padding:.3mm 1mm;display:flex;align-items:center;justify-content:center;overflow:hidden}
+        .stock-card-qr img{display:block;width:100%;height:100%;max-width:48mm;max-height:48mm;object-fit:contain}
+        .stock-card-date{width:100%;min-height:5.5mm;display:flex;align-items:center;justify-content:center;border-top:1px solid #1f2937;padding:.5mm 1mm;font-size:8pt;font-weight:700;line-height:1.1}
         @media print{
             body{background:#fff}
             .toolbar{display:none}

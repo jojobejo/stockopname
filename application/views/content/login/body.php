@@ -28,17 +28,23 @@
           </div>
         </div>
       </form>
+      <div class="social-auth-links text-center mt-3 mb-2">
+        <p class="text-muted small mb-2">- ATAU -</p>
+        <a href="<?= html_escape($sso_login_url ?? site_url('sso/login')) ?>" class="btn btn-outline-primary btn-block">
+          <i class="fas fa-shield-alt mr-2"></i> Login dengan Portal Karisma ERP (SSO)
+        </a>
+      </div>
       <?php if ($this->session->flashdata("gagal")) : ?>
         <div class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
-          <?php echo "<center>" . $this->session->flashdata("gagal") . "</center>" ?>
+          <div class="text-center"><?= html_escape((string)$this->session->flashdata("gagal")) ?></div>
         </div>
       <?php elseif ($this->session->flashdata("logout")) : ?>
         <div class="alert alert-success alert-dismissible fade show mt-3" role="alert">
-          <?php echo "<center>" . $this->session->flashdata("logout") . "</center>" ?>
+          <div class="text-center"><?= html_escape((string)$this->session->flashdata("logout")) ?></div>
         </div>
       <?php elseif ($this->session->flashdata("edited")) : ?>
         <div class="alert alert-warning alert-dismissible fade show mt-3" role="alert">
-          <?php echo "<center>" . $this->session->flashdata("edited") . "</center>" ?>
+          <div class="text-center"><?= html_escape((string)$this->session->flashdata("edited")) ?></div>
         </div>
       <?php endif ?>
     </div>
