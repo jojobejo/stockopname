@@ -391,6 +391,7 @@ class C_Stockopname extends CI_Controller
     {
         $data['page_title'] = 'KARISMA ERP - Admin Stockopname';
         $data['pending_summary'] = $this->stockopname->pending_summary();
+        $data['can_view_pallet_3d'] = $this->is_superadmin() || $this->is_admin_stockopname();
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/admin/stockopname_dashboard.php', $data);
