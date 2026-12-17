@@ -1,0 +1,17 @@
+[
+  [1, "Gudang A1 1-2 Atas & Gudang B 1-4 Bawah", "Dewi", "Yoga"],
+  [2, "Gudang A1 1-2-3 Bawah", "Tarizqa", "Dani"],
+  [3, "Gudang A1 4-5 & 7-8", "Amin", "Arinda"],
+  [4, "Gudang A1 9-10 & Gudang Benih", "Rian", "Nina"],
+  [5, "Gudang A Eceran 1", "Novista", "Dea"],
+  [6, "Gudang A Eceran 2", "Sheila", "Sukma"],
+  [7, "Gudang A Eceran 3", "Lia", "Quri"],
+  [8, "Gudang A2 1-3 Atas, Gudang B 5-8", "Nanda", "Siwi"],
+  [9, "Gudang A2 1-2-3 Bawah", "Nila", "Hendra"],
+  [10, "Gudang A2 4-5-6-7", "Ahmad", "Marisa"],
+  [11, "Gudang A2 8-9-10", "Lady", "Nonik"],
+  [12, "Gudang A2 11-12-13", "Mirza", "Deva"],
+  [13, "Gudang B 10-12 & Gudang B atas", "Anam", "AL"],
+  [14, "Barang Promosi (H-1)", "Nia", "Ahmad"],
+  [15, "Barang Rusak, Sparepart, Sampel, Gudang C (H-1)", "Anam", "Lia"]
+]

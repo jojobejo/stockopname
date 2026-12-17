@@ -1,6 +1,12 @@
 <?php
 defined('BASEPATH') or exit('No direct script access allowed');
 
+$route['master/wilayah'] = 'master/C_Wilayah/index';
+$route['master/wilayah/save'] = 'master/C_Wilayah/save';
+$route['master/wilayah/supervisor/save'] = 'master/C_Wilayah/save_supervisor';
+$route['master/wilayah/checker/save'] = 'master/C_Wilayah/save_checker';
+$route['master/wilayah/checker/create'] = 'master/C_Wilayah/create_checker';
+
 /*
 | -------------------------------------------------------------------------
 | URI ROUTING
@@ -626,3 +632,9 @@ $route['admin/stockopname/master_barang/resign-qrcode'] = 'admin/C_Stockopname/a
 $route['admin/stockopname/master_barang/qr-history'] = 'admin/C_Stockopname/ajax_catalog_qr_history';
 
 $route['admin/stockopname/master_barang/reassign-missing-qrcode'] = 'admin/C_Stockopname/ajax_reassign_missing_catalog_qrcode';
+
+// Supplementary zero-quantity master, separate from the legacy qty-zero filter.
+$route['admin/stockopname/master_opname/master-qty-zero/list'] = 'admin/C_Stockopname/ajax_qty_zero_list';
+$route['admin/stockopname/master_opname/master-qty-zero/import'] = 'admin/C_Stockopname/ajax_qty_zero_import';
+$route['admin/stockopname/master_opname/master-qty-zero/template'] = 'admin/C_Stockopname/qty_zero_template';
+$route['admin/stockopname/master_opname/master-qty-zero/export-excel'] = 'admin/C_Stockopname/qty_zero_export';

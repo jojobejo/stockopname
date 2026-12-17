@@ -1,6 +1,5 @@
     <IfModule mod_rewrite.c>
         RewriteEngine On
-        AddType application/manifest+json .webmanifest
 
         RewriteCond %{REQUEST_FILENAME} !-f
         RewriteCond %{REQUEST_FILENAME} !-d
@@ -9,6 +8,16 @@
         <FilesMatch "\.(htaccess|env|ini|log|sh|sql|bak)$">
             Order Allow,Deny
             Deny from all
+        </FilesMatch>
+    </IfModule>
+
+    <IfModule mod_mime.c>
+        AddType application/manifest+json .webmanifest
+        AddType application/x-x509-ca-cert .crt
+    </IfModule>
+    <IfModule mod_headers.c>
+        <FilesMatch "^(sw\.js|app\.webmanifest|offline\.html)$">
+            Header set Cache-Control "no-cache"
         </FilesMatch>
     </IfModule>
 

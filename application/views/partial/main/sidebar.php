@@ -49,7 +49,7 @@
       <div class="sidebar pb-0">
         <nav class="mt-2">
           <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
-            <li class="nav-item has-treeview">
+            <li class="nav-item has-treeview <?= strpos($activeSidebarPath, 'master/') === 0 ? 'menu-open' : '' ?>">
               <a href="#" class="nav-link">
                 <i class="nav-icon fas fa-user-shield"></i>
                 <p>
@@ -65,6 +65,12 @@
                   </a>
                 </li>
                 <?php if ($hasFullMasterUserAccess) : ?>
+                <li class="nav-item">
+                  <a href="<?= base_url('master/wilayah') ?>" class="nav-link <?= strpos($activeSidebarPath, 'master/wilayah') === 0 ? 'active' : '' ?>">
+                    <i class="fas fa-map-marked-alt nav-icon"></i>
+                    <p>Konfigurasi Wilayah</p>
+                  </a>
+                </li>
                 <li class="nav-item">
                   <a href="<?= base_url('master/jobdesk') ?>" class="nav-link">
                     <i class="fas fa-briefcase nav-icon"></i>
@@ -540,12 +546,11 @@
       </div>
     <?php endif; ?>
 
-    <?php /* Menu Pasang Aplikasi disembunyikan sementara untuk semua pengguna */ if (false): ?>
     <div class="sidebar">
       <nav class="mt-2" aria-label="Pemasangan aplikasi">
         <ul class="nav nav-pills nav-sidebar flex-column">
           <li class="nav-item">
-            <button type="button" class="nav-link text-left w-100 border-0" data-install-app>
+            <button type="button" class="nav-link text-left w-100 border-0" data-install-app hidden>
               <i class="nav-icon fas fa-download"></i>
               <p data-install-label>Download aplikasi</p>
             </button>
@@ -554,7 +559,6 @@
         <small class="d-block px-3 text-muted" data-device-label></small>
       </nav>
     </div>
-    <?php endif; ?>
 
     <!-- /.sidebar -->
   </aside>

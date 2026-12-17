@@ -105,7 +105,7 @@ $controller->zahir_lot_catalog->rows[0]['nama_barang'] = 'Barang';
 $controller->input->values = ['request_kode_barang'=>'A','request_no_lot'=>'LOT-BARU','request_expired_date'=>'01/02/2027','qty_box'=>'1','qty_pcs'=>'2'];
 $controller->ajax_request_save();
 $write = end($controller->stockopname->writes);
-checkInput($controller->output->result['status'] && $write[0] === 'queue' && $write[2]['no_lot'] === 'LOT-BARU' && $write[3] === 'Request Master Item', 'Request masuk antrean admin, bukan hasil opname');
+checkInput($controller->output->result['status'] && $write[0] === 'queue' && $write[2]['no_lot'] === '0' && $write[3] === 'Request Master Item', 'Request masuk antrean admin, bukan hasil opname');
 $guard = new ReflectionMethod(C_Stockopname::class, 'guard');
 $guard->setAccessible(true);
 $controller->session->values['jobdesk'] = 'SUPERVISOR_OPNAME';

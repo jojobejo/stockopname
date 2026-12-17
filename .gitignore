@@ -40,3 +40,6 @@ user_guide_src/cilexer/pycilexer.egg-info/*
 !/db/kiucoid_karismaerp(1).sql
 # Local SSO secret override
 application/config/portal_sso.local.php
+
+# Public LAN CA export belongs to this server deployment, not application source.
+/assets/pwa/certificates/

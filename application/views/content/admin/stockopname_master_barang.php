@@ -57,7 +57,7 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
             </div>
         </section>
 
-        <?php if ($showBothTabs || $canViewMasterBarang) : ?>
+        <?php if ($showBothTabs || $canViewMasterBarang || $isSuperadmin) : ?>
         <nav class="px-3" aria-label="Data master stock opname"><ul class="nav nav-tabs" id="masterDataTabs" role="tablist">
             <?php if ($canViewMasterOpname) : ?>
                 <li class="nav-item"><a class="nav-link active" id="tab-master-opname" data-toggle="tab" href="#data-master-opname" role="tab" aria-controls="data-master-opname" aria-selected="true">Data Master Opname</a></li>
@@ -65,9 +65,17 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
             <?php if ($canViewMasterBarang) : ?>
                 <li class="nav-item"><a class="nav-link <?= !$canViewMasterOpname ? 'active' : '' ?>" id="tab-master-barang" data-toggle="tab" href="#data-master-barang" role="tab" aria-controls="data-master-barang" aria-selected="<?= !$canViewMasterOpname ? 'true' : 'false' ?>">Data Master Barang</a></li>
             <?php endif; ?>
+            <?php if ($isSuperadmin && !$isQtyZeroPage) : ?>
+                <li class="nav-item"><a class="nav-link" id="tab-master-qty-zero" data-toggle="tab" href="#data-master-qty-zero" role="tab" aria-controls="data-master-qty-zero" aria-selected="false">Data Master Opname Qty 0</a></li>
+            <?php endif; ?>
         </ul></nav>
         <?php endif; ?>
         <div class="tab-content">
+        <?php if ($isSuperadmin && !$isQtyZeroPage) : ?>
+        <div class="tab-pane fade" id="data-master-qty-zero" role="tabpanel" aria-labelledby="tab-master-qty-zero">
+            <?php $this->load->view('content/admin/stockopname_master_qty_zero', ['master_action_token'=>$master_action_token ?? '']); ?>
+        </div>
+        <?php endif; ?>
         <?php if ($canViewMasterOpname) : ?>
         <div class="tab-pane fade show active" id="data-master-opname" role="tabpanel" aria-labelledby="tab-master-opname">
         <section class="content">

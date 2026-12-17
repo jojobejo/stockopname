@@ -64,7 +64,7 @@
                     <div class="col-md-4"><label class="form-label">Jobdesk</label><select class="form-select select2" name="jobdesk_id" id="jobdesk_id"><option value="">Pilih</option><?php foreach($jobdesk as $j): ?><option value="<?= html_escape($j['id_jobdesk'] ?? '') ?>" data-text="<?= html_escape($j['nama_jobdesk']) ?>"><?= html_escape($j['nama_jobdesk']) ?></option><?php endforeach ?></select><input type="hidden" name="jobdesk" id="jobdesk"></div>
                     <div class="col-md-4"><label class="form-label">Akses Level</label><select class="form-select select2" name="akses_lv_id" id="akses_lv_id"><option value="">Pilih</option><?php foreach($akses_level as $a): ?><option value="<?= html_escape($a['id_akses_level'] ?? '') ?>" data-text="<?= html_escape($a['nama_akses_level']) ?>"><?= html_escape($a['nama_akses_level']) ?></option><?php endforeach ?></select><input type="hidden" name="akses_lv" id="akses_lv"></div>
                     <div class="col-md-4"><label class="form-label">Tim</label><input type="number" class="form-control" name="tim" id="tim" value="0"></div>
-                    <div class="col-md-4"><label class="form-label">Wilayah</label><input type="number" class="form-control" name="wilayah" id="wilayah" value="0"></div>
+                    <div class="col-md-4"><label class="form-label">Wilayah / Lokasi</label><select class="form-control" name="wilayah" id="wilayah"><option value="0">Tanpa wilayah</option><?php foreach ($wilayah as $w): ?><option value="<?= (int)$w['id'] ?>"><?= (int)$w['id'] ?> — <?= html_escape($w['text']) ?></option><?php endforeach; ?></select></div>
                     <div class="col-md-4"><label class="form-label">Status</label><select class="form-select" name="status" id="status"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></div>
                     <div class="col-md-12"><label class="form-label">Foto Profile</label><input type="file" class="form-control" name="foto" accept="image/*"></div>
                 </div>
@@ -90,7 +90,11 @@ $(function(){
         e.preventDefault();
         modal.hide();
     });
-    function selectedText(id){ return $('#' + id + ' option:selected').data('text') || $('#' + id + ' option:selected').text(); }
+    function selectedText(id){
+        const select = $('#' + id);
+        if (!select.val()) return $('#' + id.replace('_id', '')).val() || '';
+        return select.find('option:selected').data('text') || select.find('option:selected').text();
+    }
     const table = $('#tableUsers').DataTable({
         processing:true, serverSide:true, responsive:true, searchDelay:350,
         ajax:{url:'<?= base_url('master/user-management/list') ?>', type:'POST', data:function(d){d.departemen=$('#filter_departemen').val();d.jobdesk=$('#filter_jobdesk').val();d.akses_lv=$('#filter_akses').val();d.status=$('#filter_status').val();}},
@@ -107,7 +111,7 @@ $(function(){
     $('#btnAdd').on('click',function(){ $('#formUser')[0].reset(); $('#id').val(''); $('.select2').val('').trigger('change'); modal.show(); });
     $('#jobdesk_id').on('change',()=>$('#jobdesk').val(selectedText('jobdesk_id')));
     $('#akses_lv_id').on('change',()=>$('#akses_lv').val(selectedText('akses_lv_id')));
-    $('#tableUsers').on('click','.btn-edit',function(){ $.getJSON('<?= base_url('master/user-management/detail/') ?>'+$(this).data('id'),function(res){ if(!res.status){toastr.error(res.message);return;} $.each(res.data,function(k,v){$('#'+k).val(v);}); $('#jobdesk_id').val(res.data.jobdesk_id || '').trigger('change'); $('#akses_lv_id').val(res.data.akses_lv_id || '').trigger('change'); $('#password').val(''); modal.show(); }); });
+    $('#tableUsers').on('click','.btn-edit',function(){ $.getJSON('<?= base_url('master/user-management/detail/') ?>'+$(this).data('id'),function(res){ if(!res.status){toastr.error(res.message);return;} $.each(res.data,function(k,v){$('#'+k).val(v);}); $('#jobdesk_id').val(res.data.jobdesk_id || '').trigger('change'); $('#akses_lv_id').val(res.data.akses_lv_id || res.data.akses_lv || '').trigger('change'); if(!$('#jobdesk_id').val()) $('#jobdesk').val(res.data.jobdesk); if(!$('#akses_lv_id').val()) $('#akses_lv').val(res.data.akses_lv); $('#password').val(''); modal.show(); }); });
     $('#formUser').on('submit',function(e){ e.preventDefault(); $('#jobdesk').val(selectedText('jobdesk_id')); $('#akses_lv').val(selectedText('akses_lv_id')); const id=$('#id').val(); const url=id?'<?= base_url('master/user-management/update/') ?>'+id:'<?= base_url('master/user-management/save') ?>'; $.ajax({url:url,type:'POST',data:new FormData(this),processData:false,contentType:false,dataType:'json',success:function(res){res.status?toastr.success(res.message):toastr.error(res.message); if(res.status){modal.hide(); table.ajax.reload(null,false);}},error:function(){toastr.error('Server tidak merespons.');}}); });
     $('#tableUsers').on('click','.btn-delete',function(){ const id=$(this).data('id'); Swal.fire({title:'Hapus user?',icon:'warning',showCancelButton:true,confirmButtonText:'Hapus'}).then(r=>{ if(r.isConfirmed) $.post('<?= base_url('master/user-management/delete/') ?>'+id,function(res){res.status?toastr.success(res.message):toastr.error(res.message); table.ajax.reload(null,false);},'json'); }); });
     $('#tableUsers').on('click','.btn-toggle',function(){ $.post('<?= base_url('master/user-management/toggle-status/') ?>'+$(this).data('id'),function(res){res.status?toastr.success(res.message):toastr.warning(res.message); table.ajax.reload(null,false);},'json'); });

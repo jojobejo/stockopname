@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Persiapan HTTPS HP — Stock Opname</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; background: #f2f6fb; color: #182d48; font: 16px/1.6 system-ui, sans-serif; }
+    main { max-width: 700px; margin: 24px auto; padding: 28px; background: #fff; border-radius: 16px; }
+    h1 { font-size: 28px; line-height: 1.3; } h2 { font-size: 20px; }
+    li { margin: 10px 0; } a { color: #164a8a; }
+    .button { display: inline-block; padding: 12px 18px; background: #164a8a; border-radius: 8px; color: #fff; text-decoration: none; }
+    code { overflow-wrap: anywhere; font-size: 13px; }
+    .note { padding: 16px; background: #fff6da; border-radius: 8px; }
+  </style>
+</head>
+<body>
+<main>
+  <strong>KARISMA · STOCK OPNAME</strong>
+  <h1>Siapkan HTTPS di HP</h1>
+  <p>Hubungkan HP ke jaringan kantor yang dapat menjangkau server. Pasang sertifikat CA lokal sekali pada setiap perangkat sebelum memasang aplikasi.</p>
+  <p><a class="button" href="assets/pwa/certificates/karisma-local-root-ca.crt">Unduh sertifikat CA lokal</a></p>
+  <p class="note">Sertifikat ini menambahkan kepercayaan perangkat kepada CA lokal Karisma. Pastikan sumbernya adalah server kantor yang benar dan cocokkan sidik jari dengan administrator. Mengabaikan peringatan sertifikat browser belum cukup untuk mengaktifkan PWA.</p>
+  <h2>Android</h2>
+  <ol>
+    <li>Unduh sertifikat di atas.</li>
+    <li>Buka <strong>Setelan → Keamanan &amp; privasi → Setelan keamanan lainnya → Enkripsi &amp; kredensial → Instal sertifikat → Sertifikat CA</strong>. Nama menu dapat berbeda; cari “sertifikat CA” pada Setelan.</li>
+    <li>Pilih berkas <strong>karisma-local-root-ca.crt</strong>, lalu konfirmasi menggunakan PIN perangkat bila diminta. Pilih jenis CA, bukan sertifikat Wi-Fi.</li>
+    <li>Tutup dan buka kembali Chrome, lalu buka aplikasi HTTPS di bawah. Pastikan tidak ada peringatan sertifikat.</li>
+    <li>Pilih <strong>Pasang aplikasi di perangkat</strong> pada halaman login atau menu <strong>Instal aplikasi</strong> di Chrome.</li>
+  </ol>
+  <h2>iPhone / iPad</h2>
+  <ol>
+    <li>Unduh sertifikat menggunakan Safari.</li>
+    <li>Buka <strong>Pengaturan → Umum → VPN &amp; Manajemen Perangkat</strong> atau <strong>Profil Diunduh</strong>, lalu instal profil sertifikat.</li>
+    <li>Buka <strong>Pengaturan → Umum → Mengenai → Pengaturan Kepercayaan Sertifikat</strong>, lalu aktifkan kepercayaan penuh untuk <strong>KarismaERP Local Development CA 2026</strong>.</li>
+    <li>Buka aplikasi HTTPS di bawah melalui Safari, pastikan tidak ada peringatan, lalu pilih <strong>Bagikan → Tambahkan ke Layar Utama</strong>.</li>
+  </ol>
+  <p><a class="button" id="open-app" href="./">Buka aplikasi HTTPS</a></p>
+  <p>Jika sertifikat atau profil dibatasi kebijakan perangkat kantor, minta administrator perangkat memasangnya. Pencatatan stok tetap membutuhkan koneksi ke server.</p>
+  <details>
+    <summary>Identitas sertifikat untuk verifikasi</summary>
+    <p>CA: KarismaERP Local Development CA 2026<br>Sidik jari SHA-256:<br><code>A9:1C:86:72:27:6C:2A:E5:CD:C3:EF:DF:7F:6E:A3:5E:97:A1:F3:89:C5:69:35:DB:A4:79:F0:EC:D4:D4:FC:66</code></p>
+  </details>
+  <p>Referensi: <a href="https://support.google.com/pixelphone/answer/2844832?hl=en">Google Android</a> · <a href="https://support.apple.com/en-us/102390">Apple: kepercayaan sertifikat</a>.</p>
+</main>
+<script>
+  var appUrl = new URL('./', location.href);
+  appUrl.protocol = 'https:';
+  appUrl.port = '';
+  document.getElementById('open-app').href = appUrl.href;
+</script>
+</body>
+</html>

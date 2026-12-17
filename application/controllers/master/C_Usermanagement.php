@@ -49,7 +49,7 @@ class C_Usermanagement extends CI_Controller
         $data['akses_level'] = $this->aksesModel->options();
         $data['departemen'] = $this->users->distinct_options('departemen');
         $data['tim'] = $this->users->distinct_options('tim');
-        $data['wilayah'] = $this->users->distinct_options('wilayah');
+        $data['wilayah'] = $this->users->reference('tb_wilayah', 'id', 'nama_wilayah');
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/master/usermanagement/index.php', $data);
         $this->load->view('partial/main/footer.php');
@@ -150,7 +150,7 @@ class C_Usermanagement extends CI_Controller
             'akses_level' => $this->aksesModel->options(),
             'departemen' => $this->users->distinct_options('departemen'),
             'tim' => $this->users->distinct_options('tim'),
-            'wilayah' => $this->users->distinct_options('wilayah'),
+            'wilayah' => $this->users->reference('tb_wilayah', 'id', 'nama_wilayah'),
         ];
         $this->json(true, 'OK', $data);
     }
