@@ -98,9 +98,17 @@
                                         <select class="form-control" id="requestBarang" name="request_kode_barang"></select>
                                     </div>
                                     <div class="form-group mb-0">
-                                        <label>Expired Date</label>
-                                        <input type="text" class="form-control" id="requestNoLot" name="request_no_lot" maxlength="100" placeholder="Nomor lot"><label class="mt-2">Expired Date</label><input type="text" class="form-control" id="requestExpiredView" name="request_expired_date" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10">
+                                        <label for="requestExpired">Expired Date</label>
+                                        <select class="form-control" id="requestExpired" disabled>
+                                            <option value="">Pilih nama barang dahulu</option>
+                                        </select>
+                                        <div id="requestNewExpiredGroup" class="mt-2" style="display:none">
+                                            <label for="requestExpiredView">Tanggal baru</label>
+                                            <input type="text" class="form-control" id="requestExpiredView" name="request_expired_date" placeholder="dd/mm/yyyy" inputmode="numeric" maxlength="10">
+                                        </div>
+                                        <small class="form-text text-muted">Pilih tanggal yang tersedia atau pilih Input tanggal baru.</small>
                                     </div>
+
                                 </div>
                             </div>
                         </div>
@@ -253,7 +261,7 @@ window.addEventListener('load', function () {
         if (inputMode !== mode) {
             $('#scanValue').val('');
             $('#manualBarang,#requestBarang').val(null).trigger('change');
-            $('#requestNoLot,#requestExpiredView').val('');
+            $('#requestExpiredView').val('');
         }
         inputMode = mode === 'manual' || mode === 'request' ? mode : 'scan';
         $('#inputMode').val(inputMode);
@@ -324,7 +332,7 @@ window.addEventListener('load', function () {
 
     function validateRequestReady() {
         if (inputMode !== 'request') return;
-        var ready = !!$('#requestBarang').val() && !!$.trim($('#requestNoLot').val()) && !!requestExpiredStorageValue();
+        var ready = !!$('#requestBarang').val() && !!requestExpiredStorageValue();
         $('#btnSaveOpname').prop('disabled', !ready);
     }
 
@@ -444,7 +452,8 @@ window.addEventListener('load', function () {
             data: function (params) {
                 return {
                     q: params.term || '',
-                    page: params.page || 1
+                    page: params.page || 1,
+                    include_qty_zero: '1'
                 };
             },
             processResults: function (data) {
@@ -453,16 +462,69 @@ window.addEventListener('load', function () {
         }
     });
 
+    var requestDefaultDimensi = 0;
+    var requestDatesGeneration = 0;
+
+    function resetRequestExpired(placeholder) {
+        $('#requestExpired').empty().append(new Option(placeholder, '', true, true)).prop('disabled', true);
+        $('#requestExpiredView').val('');
+        $('#requestNewExpiredGroup').hide();
+    }
+
+    function fillRequestExpiredOptions(rows) {
+        var $select = $('#requestExpired');
+        $select.empty().append(new Option('Pilih expired date', '', true, true));
+        var seen = {};
+        $.each(rows || [], function (_, row) {
+            if (!row.expired_date || seen[row.expired_date]) return;
+            seen[row.expired_date] = true;
+            var option = new Option(formatExpiredDate(row.expired_date), row.expired_date, false, false);
+            $(option).attr('data-dimensi', row.dimensi || 0);
+            $select.append(option);
+        });
+        $select.append(new Option('Input tanggal baru', '__new__', false, false)).prop('disabled', false);
+    }
+
     $('#requestBarang').on('change', function () {
+        var selection = $(this).val();
+        var generation = ++requestDatesGeneration;
         var selected = $('#requestBarang').select2('data')[0] || {};
-        selectedDimensi = parseInt(selected.dimensi || 0, 10) || 0;
+        requestDefaultDimensi = parseInt(selected.dimensi || 0, 10) || 0;
+        selectedDimensi = requestDefaultDimensi;
+        resetRequestExpired(selection ? 'Memuat expired date...' : 'Pilih nama barang dahulu');
         updateDimensiView();
         updateQtyTotal();
         validateRequestReady();
+        if (!selection) return;
+        $.ajax({
+            url: '<?= base_url('admin/stockopname/input/manual/expired') ?>',
+            type: 'POST',
+            dataType: 'json',
+            data: {kode_barang: selection},
+            success: function (response) {
+                if (generation !== requestDatesGeneration) return;
+                fillRequestExpiredOptions(response.status ? response.data : []);
+                if (!response.status) toast('warning', response.message || 'Tanggal master tidak dapat dimuat. Anda tetap dapat mengisi tanggal baru.');
+            },
+            error: function () {
+                if (generation !== requestDatesGeneration) return;
+                fillRequestExpiredOptions([]);
+                toast('warning', 'Gagal memuat tanggal master. Pilih Input tanggal baru untuk melanjutkan.');
+            }
+        });
     });
 
-
-    $('#requestNoLot').on('input', validateRequestReady);
+    $('#requestExpired').on('change', function () {
+        var value = $(this).val();
+        var isNew = value === '__new__';
+        $('#requestNewExpiredGroup').toggle(isNew);
+        $('#requestExpiredView').val(!value || isNew ? '' : formatExpiredDate(value));
+        selectedDimensi = !value || isNew ? requestDefaultDimensi : (parseInt($(this).find(':selected').attr('data-dimensi') || 0, 10) || 0);
+        updateDimensiView();
+        updateQtyTotal();
+        validateRequestReady();
+        if (isNew) $('#requestExpiredView').trigger('focus');
+    });
     $('#requestExpiredView').on('input', function () {
         $(this).val(formatDateView($(this).val()));
         validateRequestReady();

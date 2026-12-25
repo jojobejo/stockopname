@@ -4483,20 +4483,100 @@ class M_Stockopname extends CI_Model
         return $this->catalog_item(0, $value);
     }
 
-    public function manual_barang_options($term = '', $page = 1, $limit = 20)
+    public function manual_barang_options($term = '', $page = 1, $limit = 20, $includeQtyZero = false)
     {
+        if ($includeQtyZero) { return $this->manual_combined_barang_options($term, $page, $limit); }
         $limit = max(1, min(50, (int)$limit));
-        $this->db->select('kd_barang AS id, nama_barang, (COALESCE(p,0)*COALESCE(l,0)*COALESCE(t,0)) AS dimensi', false)
-            ->from($this->masterBarangAllTable);
-        if (trim($term) !== '') {
-            $this->db->group_start()->like('nama_barang', $term)->or_like('kd_barang', $term)->group_end();
-        }
-        $rows = $this->db->order_by('nama_barang')->limit($limit + 1, (max(1, (int)$page)-1)*$limit)->get()->result_array();
+        $offset = (max(1, (int)$page)-1)*$limit;
+        $pattern = '%'.$this->db->escape_like_str(trim($term)).'%';
+        $rows = $this->db->query("SELECT kd_barang AS id,nama_barang,(COALESCE(p,0)*COALESCE(l,0)*COALESCE(t,0)) AS dimensi FROM ".$this->masterBarangAllTable." WHERE nama_barang LIKE ? ESCAPE '!' OR kd_barang LIKE ? ESCAPE '!' ORDER BY nama_barang,kd_barang LIMIT ".($limit+1).' OFFSET '.$offset, [$pattern,$pattern])->result_array();
         $more = count($rows) > $limit;
         if ($more) { array_pop($rows); }
         foreach ($rows as &$row) { $row['text'] = $row['id'].' - '.$row['nama_barang']; }
         unset($row);
         return ['results' => $rows, 'pagination' => ['more' => $more]];
+    }
+    // Stable identity by normalized name, shared by both master sources.
+    private function manual_name_expression()
+    {
+        return "LOWER(TRIM(REPLACE(nama_barang, '*', '')))";
+    }
+
+    private function manual_combined_source()
+    {
+        $sql = "SELECT id,kode_barang,nama_barang,expired_date,dimensi,no_lot,0 AS source_priority FROM ".$this->masterTable;
+        if ($this->db->table_exists('stockopname_master_qty_zero')) {
+            $sql .= " UNION ALL SELECT 0 AS id,kode_barang,nama_barang,expired_date,(p*l*t) AS dimensi,'-' AS no_lot,1 AS source_priority FROM stockopname_master_qty_zero";
+        }
+        return $sql;
+    }
+
+    public function manual_combined_barang_options($term = '', $page = 1, $limit = 20)
+    {
+        $limit = max(1, min(50, (int)$limit));
+        $offset = (max(1, (int)$page)-1)*$limit;
+        $pattern = '%'.$this->db->escape_like_str(trim($term)).'%';
+        $name = $this->manual_name_expression();
+        // Group before pagination/search so one name stays one option, even across codes.
+        $sql = "SELECT $name AS name_key, MIN(TRIM(REPLACE(nama_barang,'*',''))) AS nama_barang, SUBSTRING_INDEX(GROUP_CONCAT(COALESCE(dimensi,0) ORDER BY source_priority,kode_barang,id SEPARATOR ','), ',', 1) AS dimensi FROM (".$this->manual_combined_source().") master_names WHERE TRIM(REPLACE(nama_barang,'*','')) <> '' GROUP BY $name HAVING MAX(nama_barang LIKE ? ESCAPE '!' OR kode_barang LIKE ? ESCAPE '!') > 0 ORDER BY nama_barang,name_key LIMIT ".($limit+1).' OFFSET '.$offset;
+        $rows = $this->db->query($sql, [$pattern,$pattern])->result_array();
+        $more = count($rows) > $limit;
+        if ($more) { array_pop($rows); }
+        foreach ($rows as &$row) {
+            $row['id'] = 'MN|'.base64_encode($row['name_key']);
+            $row['text'] = $row['nama_barang'];
+            $row['dimensi'] = (int)$row['dimensi']; // Request uses the representative row; manual expiry overrides it.
+            unset($row['name_key']);
+        }
+        unset($row);
+        return ['results'=>$rows,'pagination'=>['more'=>$more]];
+    }
+
+    private function manual_combined_name($selection)
+    {
+        if (strpos($selection, 'MN|') !== 0) { return null; }
+        $name = base64_decode(substr($selection, 3), true);
+        return $name !== false && $name !== '' ? $name : null;
+    }
+
+    public function manual_combined_expired_options($selection)
+    {
+        $name = $this->manual_combined_name($selection);
+        if ($name === null) { return []; }
+        $expression = $this->manual_name_expression();
+        $rows = $this->db->query("SELECT expired_date,dimensi,no_lot FROM (".$this->manual_combined_source().") master_dates WHERE $expression = ? AND expired_date IS NOT NULL AND expired_date >= '1000-01-01' ORDER BY expired_date,source_priority,kode_barang,id", [$name])->result_array();
+        $options = [];
+        foreach ($rows as $row) {
+            $date = $row['expired_date'];
+            if (!isset($options[$date])) {
+                $options[$date] = ['id'=>$date,'expired_date'=>$date,'dimensi'=>(int)$row['dimensi'],'no_lot'=>$row['no_lot'] ?: '-'];
+            }
+        }
+        return array_values($options);
+    }
+
+    public function manual_combined_request_item($selection)
+    {
+        $name = $this->manual_combined_name($selection);
+        if ($name === null) { return null; }
+        $expression = $this->manual_name_expression();
+        $row = $this->db->query("SELECT * FROM (".$this->manual_combined_source().") request_names WHERE $expression = ? ORDER BY source_priority,kode_barang,id LIMIT 1", [$name])->row_array();
+        if (!$row) { return null; }
+        $row['dimensi'] = (int)$row['dimensi'];
+        $row['manual_combined_master'] = true;
+        return $row;
+    }
+    public function manual_combined_item($selection, $expiredDate)
+    {
+        $name = $this->manual_combined_name($selection);
+        if ($name === null) { return null; }
+        $expression = $this->manual_name_expression();
+        $row = $this->db->query("SELECT * FROM (".$this->manual_combined_source().") master_rows WHERE $expression = ? AND expired_date = ? ORDER BY source_priority,kode_barang,id LIMIT 1", [$name,$expiredDate])->row_array();
+        if (!$row) { return null; }
+        $row['dimensi'] = (int)$row['dimensi'];
+        $row['manual_combined_master'] = true;
+        $row['scan_code'] = 'MANUAL|'.($row['source_priority'] ? 'Q0' : 'OPNAME').'|'.$row['kode_barang'].'|'.$expiredDate;
+        return $row;
     }
 
     public function manual_lot_options($kodeBarang)
@@ -4738,7 +4818,7 @@ class M_Stockopname extends CI_Model
         ];
     }
 
-    public function update_dimensi_by_kode_barang($kodeBarang, $dimensi)
+    public function update_dimensi_by_kode_barang($kodeBarang, $dimensi, $actor = 'system')
     {
         $kodeBarang = trim((string)$kodeBarang);
         if ($kodeBarang === '' || !$this->db->table_exists($this->masterTable)) {
@@ -4749,9 +4829,62 @@ class M_Stockopname extends CI_Model
             $this->db->query("ALTER TABLE {$this->masterTable} ADD `dimensi` INT(12) NOT NULL DEFAULT 0 AFTER `qty_box`");
         }
 
-        return $this->db
-            ->where('kode_barang', $kodeBarang)
-            ->update($this->masterTable, ['dimensi' => max(0, (int)$dimensi)]);
+        $dimensi = max(0, (int)$dimensi);
+        if ($dimensi > 2147483647 || !$this->ensure_opname_log_table()) {
+            return false;
+        }
+
+        $this->db->trans_start();
+        $masters = $this->db->query("SELECT id FROM {$this->masterTable} WHERE kode_barang = ? FOR UPDATE", [$kodeBarang]);
+        if (!$masters || !$masters->num_rows()) {
+            $this->db->trans_complete();
+            return false;
+        }
+        $oldRows = [];
+        $quantityTables = [];
+        foreach ([$this->opnameTable, $this->manualMasterTable, $this->manualOpnameTable] as $table) {
+            if (!$this->db->table_exists($table)) {
+                continue;
+            }
+            $locked = $this->db->query("SELECT * FROM {$table} WHERE kode_barang = ? FOR UPDATE", [$kodeBarang]);
+            if (!$locked) {
+                $this->db->trans_complete();
+                return false;
+            }
+            $rows = $locked->result_array();
+            foreach ($rows as $row) {
+                $qty = ((int)($row['qty_box'] ?? 0) * $dimensi) + (int)($row['qty_pcs'] ?? 0);
+                if ($qty > 2147483647 || $qty < 0) {
+                    $this->db->trans_complete();
+                    return false;
+                }
+            }
+            if ($table === $this->opnameTable) {
+                $oldRows = $rows;
+            }
+            $quantityTables[] = $table;
+        }
+
+        $this->db->where('kode_barang', $kodeBarang)->update($this->masterTable, ['dimensi' => $dimensi]);
+
+        // These are current quantities; audit and recycle snapshots remain historical.
+        foreach ($quantityTables as $table) {
+            $this->db->set('qty', '(COALESCE(qty_box, 0) * ' . $dimensi . ') + COALESCE(qty_pcs, 0)', false);
+            if ($this->db->field_exists('dimensi', $table)) {
+                $this->db->set('dimensi', $dimensi);
+            }
+            $this->db->where('kode_barang', $kodeBarang)->update($table);
+        }
+        foreach ($oldRows as $oldRow) {
+            $newRow = $oldRow;
+            $newRow['qty'] = ((int)($oldRow['qty_box'] ?? 0) * $dimensi) + (int)($oldRow['qty_pcs'] ?? 0);
+            if ((int)$oldRow['qty'] !== $newRow['qty']) {
+                $this->insert_opname_edit_log($oldRow, $newRow, ['qty'], $actor, 'UPDATE_DIMENSI',
+                    'Qty dihitung ulang karena dimensi barang diubah menjadi ' . $dimensi . '.');
+            }
+        }
+        $this->db->trans_complete();
+        return $this->db->trans_status();
     }
 
     public function delete_master_item_by_lot($kodeBarang, $expiredDate, $noLot)

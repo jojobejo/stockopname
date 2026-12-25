@@ -127,6 +127,10 @@
                     </div>
                 </div>
 
+                <?php if (!empty($can_view_pallet_3d)) : ?>
+                    <?php $this->load->view('content/admin/stockopname_pallet_3d'); ?>
+                <?php endif; ?>
+
             </div>
         </section>
     </div>

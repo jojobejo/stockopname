@@ -391,6 +391,7 @@ class C_Stockopname extends CI_Controller
     {
         $data['page_title'] = 'KARISMA ERP - Admin Stockopname';
         $data['pending_summary'] = $this->stockopname->pending_summary();
+        $data['can_view_pallet_3d'] = $this->is_superadmin() || $this->is_admin_stockopname();
 
         $this->load->view('partial/main/header.php', $data);
         $this->load->view('content/admin/stockopname_dashboard.php', $data);
@@ -999,12 +1000,16 @@ class C_Stockopname extends CI_Controller
             return $this->json(false, 'Dimensi harus berupa angka bulat 0 atau lebih.');
         }
 
-        $updated = $this->stockopname->update_dimensi_by_kode_barang($kodeBarang, (int)$dimensi);
+        if ((float)$dimensi > 2147483647) {
+            return $this->json(false, 'Dimensi melebihi batas yang dapat disimpan.');
+        }
+        $actor = $this->session->userdata('nama') ?: $this->session->userdata('username') ?: $this->session->userdata('nik') ?: 'system';
+        $updated = $this->stockopname->update_dimensi_by_kode_barang($kodeBarang, (int)$dimensi, $actor);
         if (!$updated) {
             return $this->json(false, 'Gagal memperbarui dimensi barang.');
         }
 
-        $this->json(true, 'Dimensi barang berhasil diperbarui.', [
+        $this->json(true, 'Dimensi barang diperbarui dan Qty hasil input dihitung ulang.', [
             'kode_barang' => $kodeBarang,
             'dimensi' => (int)$dimensi,
         ]);
@@ -1399,6 +1404,70 @@ class C_Stockopname extends CI_Controller
         ]);
     }
 
+    private function qty_zero_model()
+    {
+        $this->load->model('admin/M_Stockopname_qty_zero', 'qty_zero');
+        return $this->qty_zero;
+    }
+
+    private function require_qty_zero_admin()
+    {
+        if (!$this->is_superadmin()) { show_error('Master Opname Qty 0 hanya dapat dikelola Superadmin.', 403); exit; }
+    }
+
+    public function ajax_qty_zero_list()
+    {
+        $this->require_qty_zero_admin();
+        $model = $this->qty_zero_model();
+        if (!$model->ready()) { return $this->json(false, 'Tabel belum tersedia. Jalankan migrasi database 20261215_master_opname_qty_zero.sql.'); }
+        $search = trim((string)$this->input->get('q', true));
+        $page = max(1, (int)$this->input->get('page'));
+        $rows = $model->rows($search, 51, ($page-1)*50);
+        $more = count($rows) > 50;
+        return $this->json(true, 'Data master qty 0.', ['rows'=>array_slice($rows,0,50),'more'=>$more,'page'=>$page]);
+    }
+
+    public function ajax_qty_zero_import()
+    {
+        $this->require_qty_zero_admin();
+        if (!$this->master_action_allowed()) { return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        if (empty($_FILES['file']) || $_FILES['file']['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($_FILES['file']['tmp_name']) || $_FILES['file']['size'] > 5242880 || strtolower(pathinfo($_FILES['file']['name'], PATHINFO_EXTENSION)) !== 'csv') {
+            return $this->json(false, 'Pilih CSV maksimal 5 MB.');
+        }
+        $this->load->library('Stockopname_qty_zero_csv');
+        $handle = fopen($_FILES['file']['tmp_name'], 'rb');
+        if (!$handle) { return $this->json(false, 'CSV tidak dapat dibaca.'); }
+        try { $rows = $this->stockopname_qty_zero_csv->parse($handle); }
+        catch (InvalidArgumentException $e) { fclose($handle); return $this->json(false, $e->getMessage()); }
+        fclose($handle);
+        if (!$this->qty_zero_model()->import_rows($rows, (string)$this->session->userdata('username'))) { return $this->json(false, 'Impor gagal. Pastikan migrasi tabel qty 0 telah dijalankan.'); }
+        return $this->json(true, count($rows).' baris berhasil diimpor. Kode + expired date yang sama diperbarui.');
+    }
+
+    public function qty_zero_template()
+    {
+        $this->require_qty_zero_admin();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename="template_master_qty_zero.csv"');
+        $out = fopen('php://output','w');
+        fputcsv($out, ['kode_barang','nama_barang','expired_date','qty_lot','p','l','t']);
+        fclose($out); exit;
+    }
+
+    public function qty_zero_export()
+    {
+        $this->require_qty_zero_admin();
+        $model = $this->qty_zero_model();
+        if (!$model->ready()) { show_error('Jalankan migrasi tabel qty 0 terlebih dahulu.', 503); return; }
+        $this->load->library('Stockopname_qty_zero_excel');
+        $path = $this->stockopname_qty_zero_excel->create(['kode_barang','nama_barang','expired_date','qty_lot','p','l','t'], $model->rows(trim((string)$this->input->get('q',true))));
+        while (ob_get_level()) { ob_end_clean(); }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="Master_Opname_Qty_0_'.date('Ymd_His').'.xlsx"');
+        try { readfile($path); } finally { unlink($path); }
+        exit;
+    }
+
     public function ajax_manual_barang()
     {
         $term = trim((string)$this->input->get('q', true));
@@ -1409,7 +1478,7 @@ class C_Stockopname extends CI_Controller
         $page = (int)($this->input->get('page', true) ?: 1);
         $this->stockopname->ensure_master_code_columns();
         $this->stockopname->ensure_manual_tables();
-        $result = $this->stockopname->manual_barang_options($term, $page);
+        $result = $this->stockopname->manual_barang_options($term, $page, 20, $this->input->get('include_qty_zero') === '1');
         $this->raw_json($result);
     }
 
@@ -1430,6 +1499,12 @@ class C_Stockopname extends CI_Controller
         $kodeBarang = trim((string)$this->input->post('kode_barang', true));
         if ($kodeBarang === '') {
             return $this->json(false, 'Pilih nama barang terlebih dahulu.');
+        }
+        if (strpos($kodeBarang, 'MN|') === 0) {
+            return $this->json(true, 'Expired date Master Opname dan Master Qty 0.', $this->stockopname->manual_combined_expired_options($kodeBarang));
+        }
+        if (strpos($kodeBarang, 'Q0|') === 0) {
+            return $this->json(true, 'Expired date Master Opname Qty 0.', $this->qty_zero_model()->expired_options(substr($kodeBarang, 3)));
         }
         $barang = $this->stockopname->catalog_item(0, $kodeBarang);
         if (!$barang) { return $this->json(false, 'Barang tidak ditemukan pada master lokal.'); }
@@ -1475,15 +1550,25 @@ class C_Stockopname extends CI_Controller
             return $this->json(false, 'Isi qty pcs atau qty box terlebih dahulu.');
         }
 
-        $barang = $this->stockopname->catalog_item(0, $kodeBarang);
-        if (!$barang) { return $this->json(false, 'Barang tidak ditemukan pada master lokal.'); }
-        $matched = $this->scan_master_barang_item($barang, $expiredDate);
-        if (empty($matched['status'])) { return $this->json(false, $matched['message']); }
-        $row = array_merge($matched['item'], [
-            'dimensi' => (int)$barang['dimensi'],
-            'scan_code' => 'MANUAL|' . (int)$barang['barang_id'] . '|' . $expiredDate,
-        ]);
-
+        $isQtyZero = strpos($kodeBarang, 'Q0|') === 0;
+        if (strpos($kodeBarang, 'MN|') === 0) {
+            $row = $this->stockopname->manual_combined_item($kodeBarang, $expiredDate);
+            if (!$row) { return $this->json(false, 'Nama barang dan expired date tidak tersedia pada Master Opname atau Master Qty 0.'); }
+        } elseif ($isQtyZero) {
+            $row = $this->qty_zero_model()->item(substr($kodeBarang, 3), $expiredDate);
+            if (!$row) { return $this->json(false, 'Barang dan expired date tidak ditemukan pada Master Opname Qty 0.'); }
+            $row['scan_code'] = 'MANUAL|Q0|'.$row['kode_barang'].'|'.$expiredDate;
+            $row['qty_zero_master'] = true;
+        } else {
+            $barang = $this->stockopname->catalog_item(0, $kodeBarang);
+            if (!$barang) { return $this->json(false, 'Barang tidak ditemukan pada master lokal.'); }
+            $matched = $this->scan_master_barang_item($barang, $expiredDate);
+            if (empty($matched['status'])) { return $this->json(false, $matched['message']); }
+            $row = array_merge($matched['item'], [
+                'dimensi' => (int)$barang['dimensi'],
+                'scan_code' => 'MANUAL|' . (int)$barang['barang_id'] . '|' . $expiredDate,
+            ]);
+        }
         $error = $this->validate_input_context($row, $qtyBox);
         if ($error !== '') { return $this->json(false, $error); }
 
@@ -1515,8 +1600,7 @@ class C_Stockopname extends CI_Controller
     {
         $input = $this->post();
         $kodeBarang = trim((string)($input['request_kode_barang'] ?? ''));
-        $noLot = trim((string)($input['request_no_lot'] ?? ''));
-        if ($noLot === '' || strlen($noLot) > 100) { return $this->json(false, 'Nomor lot wajib diisi, maksimal 100 karakter.'); }
+        $noLot = '0'; // Opname Request uses an automatic lot value.
         $expiredDate = $this->normalize_request_expired_date($input['request_expired_date'] ?? '');
 
         if ($kodeBarang === '') {
@@ -1546,7 +1630,9 @@ class C_Stockopname extends CI_Controller
 
         $this->stockopname->ensure_master_code_columns();
         $this->stockopname->ensure_manual_tables();
-        $row = $this->stockopname->catalog_item(0, $kodeBarang);
+        $row = strpos($kodeBarang, 'MN|') === 0
+            ? ($this->stockopname->manual_combined_item($kodeBarang, $expiredDate) ?: $this->stockopname->manual_combined_request_item($kodeBarang))
+            : $this->stockopname->catalog_item(0, $kodeBarang);
         if (!$row) {
             return $this->json(false, 'Data master barang request tidak ditemukan.');
         }
@@ -1662,7 +1748,7 @@ class C_Stockopname extends CI_Controller
             || !$this->stockopname->wilayah_by_id((int)$this->session->userdata('wilayah'))) {
             return 'Tim opname (1 atau 2) dan wilayah akun harus terdaftar sebelum input.';
         }
-        $barang = $this->stockopname->catalog_item(0, $row['kode_barang']);
+        $barang = (!empty($row['qty_zero_master']) || !empty($row['manual_combined_master'])) ? $row : $this->stockopname->catalog_item(0, $row['kode_barang']);
         if (!$barang) { return 'Barang tidak tersedia pada master barang.'; }
         if ($qtyBox > 0 && (int)$barang['dimensi'] <= 0) {
             return 'P, L, dan T master barang harus valid sebelum input box.';
@@ -2057,6 +2143,50 @@ class C_Stockopname extends CI_Controller
         $actor = (string)($this->session->userdata('username') ?: 'system');
         $result = $this->stockopname->sync_master_opname_with_master_barang($actor);
         return $this->json(!empty($result['status']), $result['message'] ?? 'Sinkronisasi selesai.', $result['data'] ?? []);
+    }
+
+    public function ajax_master_duplicates_list()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        return $this->json(true, 'Daftar duplikasi master opname.', $this->duplicates->listing($this->input->get('page')));
+    }
+
+    public function ajax_master_duplicates_bulk_preview()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        $plan = $this->duplicates->bulk_plan();
+        if (!$plan) { return $this->json(false, 'Gagal menghitung duplikasi. Silakan coba lagi.'); }
+        $token = bin2hex(random_bytes(24));
+        $this->session->set_userdata('master_duplicates_bulk', ['token' => $token, 'fingerprint' => $plan['fingerprint'], 'expires' => time() + 600]);
+        return $this->json(true, 'Jumlah duplikasi terbaru.', ['groups' => $plan['groups'], 'deleted' => $plan['deleted'], 'preview_token' => $token]);
+    }
+
+    public function ajax_master_duplicates_bulk_resolve()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        if (!$this->master_action_allowed()) { $this->output->set_status_header(403); return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $preview = $this->session->userdata('master_duplicates_bulk');
+        if (!is_array($preview) || ($preview['expires'] ?? 0) < time()
+            || !hash_equals((string)($preview['token'] ?? ''), (string)$this->input->post('preview_token', true))) {
+            return $this->json(false, 'Konfirmasi tidak valid atau kedaluwarsa. Periksa jumlah duplikasi lagi.');
+        }
+        $this->session->unset_userdata('master_duplicates_bulk');
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        $result = $this->duplicates->resolve_all($preview['fingerprint'], (string)$this->session->userdata('username'));
+        return $this->json($result['status'], $result['message'], $result['data'] ?? []);
+    }
+
+    public function ajax_master_duplicates_resolve()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        if (!$this->master_action_allowed()) { $this->output->set_status_header(403); return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $ids = $this->input->post('member_ids');
+        if (!is_array($ids)) { return $this->json(false, 'Daftar anggota duplikasi tidak valid.'); }
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        $result = $this->duplicates->resolve((int)$this->input->post('keep_id'), $ids, (string)$this->session->userdata('username'));
+        return $this->json($result['status'], $result['message'], $result['data'] ?? []);
     }
 
     public function ajax_master_delete_count()

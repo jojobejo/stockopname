@@ -2,7 +2,8 @@
   'use strict';
 
   var manifest = document.querySelector('link[rel="manifest"]');
-  var appUrl = new URL('.', manifest ? manifest.href : new URL('/stockopname/', location.origin)).toString();
+  if (!manifest) return;
+  var appUrl = new URL('.', manifest.href).toString();
   var pendingPrompt = null;
   var installedHere = false;
   var userAgent = navigator.userAgent || '';
@@ -16,17 +17,19 @@
   }
 
   function updateInstallControls() {
-    // Tombol atau menu pasang aplikasi disembunyikan sementara untuk semua pengguna
+    var installed = installedHere || isInstalledDisplay();
     document.querySelectorAll('[data-install-app]').forEach(function (button) {
-      button.hidden = true;
-      button.style.display = 'none';
+      button.hidden = installed;
+      button.style.display = installed ? 'none' : '';
     });
     document.querySelectorAll('[data-install-label]').forEach(function (label) {
-      label.textContent = isMobile ? 'Download pintasan aplikasi' : 'Pasang aplikasi di komputer';
+      label.textContent = isMobile ? 'Pasang aplikasi di perangkat' : 'Pasang aplikasi di komputer';
     });
     document.querySelectorAll('[data-device-label]').forEach(function (label) {
-      label.textContent = '';
-      label.style.display = 'none';
+      label.textContent = window.isSecureContext
+        ? 'Data stok memerlukan koneksi server.'
+        : 'Pemasangan memerlukan HTTPS atau localhost.';
+      label.style.display = installed ? 'none' : '';
     });
   }
 
@@ -36,13 +39,18 @@
     updateInstallControls();
   }
 
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register(new URL('sw.js', appUrl).toString(), { scope: appUrl }).catch(function () {});
+  if (window.isSecureContext && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register(new URL('sw.js', appUrl).toString(), {
+      scope: appUrl, updateViaCache: 'none'
+    }).catch(function (error) {
+      console.warn('Service worker Stock Opname gagal didaftarkan:', error);
+    });
   }
 
   window.addEventListener('beforeinstallprompt', function (event) {
     event.preventDefault();
     pendingPrompt = event;
+    updateInstallControls();
   });
 
   window.addEventListener('appinstalled', function () {
@@ -51,18 +59,27 @@
     updateInstallControls();
   });
 
-  document.addEventListener('click', function (event) {
+  document.addEventListener('click', async function (event) {
     var button = event.target.closest('[data-install-app]');
     if (!button) return;
+    event.preventDefault();
+    if (installedHere || isInstalledDisplay()) return;
 
     if (pendingPrompt) {
-      pendingPrompt.prompt();
+      var prompt = pendingPrompt;
       pendingPrompt = null;
+      try {
+        await prompt.prompt();
+        await prompt.userChoice;
+      } catch (error) {
+        console.warn('Dialog pemasangan tidak tersedia:', error);
+      }
+      updateInstallControls();
       return;
     }
 
     if (!window.isSecureContext) {
-      alert('Buka ' + appUrl + ' melalui HTTPS dengan sertifikat yang dipercaya perangkat, lalu pasang pintasan dari menu browser.');
+      alert('Buka ' + appUrl + ' melalui HTTPS dengan sertifikat yang dipercaya perangkat. Akses HTTP melalui IP jaringan tidak mendukung pemasangan PWA.');
       return;
     }
 

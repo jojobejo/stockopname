@@ -78,6 +78,13 @@
                 <style>
                     .so-detail-page{background:#f5f7fb}.so-muted{color:#64748b;font-size:12px}.so-panel{background:#fff;border:1px solid #e1e7ef;border-radius:8px;box-shadow:0 8px 22px rgba(16,24,40,.06);overflow:hidden}.so-panel-header{padding:14px 16px;border-bottom:1px solid #e8edf3;display:flex;align-items:center;justify-content:space-between;gap:10px}.so-title{font-weight:800;color:#1f2937;margin:0;font-size:16px}.so-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.so-summary{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}.so-stat{background:#fff;border:1px solid #e1e7ef;border-radius:8px;padding:14px;box-shadow:0 8px 22px rgba(16,24,40,.05)}.so-stat.is-clickable{cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}.so-stat.is-clickable:hover{border-color:#60a5fa;box-shadow:0 10px 26px rgba(37,99,235,.14);transform:translateY(-1px)}.so-stat-label{font-size:11px;text-transform:uppercase;color:#64748b;font-weight:800}.so-stat-value{font-size:24px;font-weight:850;color:#111827;line-height:1.1;margin-top:7px}.so-stat-detail{font-size:12px;color:#334155;font-weight:700;line-height:1.35;margin-top:9px}.so-code{font-family:monospace;font-size:12px;background:#f8fafc;border:1px solid #dbe5ef;border-radius:6px;padding:4px 7px}.so-badge{display:inline-flex;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:800;background:#fee2e2;color:#991b1b}.so-badge.all_match{background:#dcfce7;color:#166534}.so-badge.tim_1{background:#dbeafe;color:#1d4ed8}.so-badge.tim_2{background:#ede9fe;color:#6d28d9}.so-layout{display:grid;grid-template-columns:minmax(360px,40%) minmax(0,60%);gap:14px}.so-stack{display:grid;gap:14px;align-content:start}.so-bottom{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}.so-empty{color:#64748b;text-align:center;padding:28px 12px}.so-table{font-size:12px;white-space:nowrap;margin:0}.so-table th{background:#f8fafc;text-align:center}.so-table td,.so-table th{vertical-align:middle;padding:.42rem}.so-cell-main{font-weight:800;color:#1f2937}.so-cell-sub{font-size:11px;color:#64748b;margin-top:2px}.so-action-btn{width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center}.so-action-btn i{margin:0}.so-input-row{cursor:pointer}.so-input-row.is-selected{background:#eff6ff;box-shadow:inset 3px 0 #2563eb}.so-log-list{display:grid;gap:8px;max-height:360px;overflow:auto}.so-log-item{border:1px solid #e1e7ef;border-radius:8px;background:#f8fafc;padding:10px}.so-log-title{font-size:13px;font-weight:800}.so-log-meta{font-size:11px;color:#64748b;margin-top:3px}.so-edit-modal{border:0;border-radius:8px;overflow:hidden}.so-edit-modal .modal-header{background:#1f2937;color:#fff}.so-edit-modal .close{color:#fff;text-shadow:none}.so-field-card{background:#fff;border:1px solid #e1e7ef;border-radius:8px;padding:12px;height:100%}.so-field-card label{font-size:11px;text-transform:uppercase;font-weight:850;color:#64748b}.so-field-card.is-editable{border-color:#93c5fd;background:#eff6ff}.so-field-card.is-editable .form-control{font-size:22px;font-weight:850}.so-modal-context{background:#f8fafc;border:1px solid #e1e7ef;border-radius:8px;padding:12px;margin-bottom:14px}.so-loading{opacity:.55;pointer-events:none}.so-toast{position:fixed;right:20px;top:70px;z-index:9999;min-width:280px;max-width:420px;padding:12px 16px;border-radius:8px;color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.2);display:none}.so-toast.success{background:#15803d}.so-toast.error{background:#b91c1c}.so-lot-status{display:inline-flex;padding:3px 7px;border-radius:999px;font-size:10px;font-weight:850;background:#e2e8f0;color:#475569}.so-lot-status.done{background:#dcfce7;color:#166534}.so-lot-status.partial{background:#dbeafe;color:#1d4ed8}.so-lot-status.diff{background:#fee2e2;color:#991b1b}.so-team-tabs{display:flex;border-bottom:1px solid #e1e7ef;background:#f8fafc;padding:0 14px}.so-team-tab{border:0;background:transparent;padding:11px 18px;font-weight:850;color:#64748b;border-bottom:3px solid transparent}.so-team-tab.is-active{color:#2563eb;border-bottom-color:#2563eb;background:#fff}.so-filter-empty{display:none}
                     .so-control-locked{pointer-events:none;background:#f8fafc!important;color:#475569}.so-field-card.is-locked{border-color:#dbe5ef;background:#f8fafc}.so-stock-tabs{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.so-stock-tab{border:1px solid #dbe5ef;background:#fff;color:#475569;border-radius:999px;padding:5px 10px;font-size:11px;font-weight:850}.so-stock-tab.is-active{border-color:#2563eb;background:#eff6ff;color:#1d4ed8}
+                    #modalInputOpname .so-input-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+                    #modalInputOpname .so-input-grid .so-field-card{height:auto;min-width:0;margin:0;grid-column:span 2}
+                    #modalInputOpname .so-input-grid .so-input-date{grid-column:span 4}
+                    #modalInputOpname .so-input-grid .so-input-note{grid-column:1 / -1}
+                    #modalInputOpname .so-input-total .form-control{font-size:22px;font-weight:850;background:#f0fdf4;color:#166534}
+                    #modalInputOpname .so-input-formula{margin-top:12px}
+                    @media(max-width:575px){#modalInputOpname .so-input-grid{grid-template-columns:minmax(0,1fr);gap:12px}#modalInputOpname .so-input-grid .so-field-card{grid-column:1 / -1}}
                     @media(max-width:992px){.so-summary{grid-template-columns:repeat(2,1fr)}.so-layout,.so-bottom{grid-template-columns:1fr}}@media(max-width:576px){.so-summary{grid-template-columns:1fr}.so-panel-header{align-items:flex-start;flex-direction:column}}
                 </style>
                 <div id="soToast" class="so-toast"></div>
@@ -128,7 +135,7 @@
                                             else { $lot_status = 'Not Match'; $lot_status_class = 'diff'; }
                                             $filter_key = $expired_key($row['expired_date'] ?? '', $row['no_lot'] ?? '-');
                                         ?>
-                                            <tr class="js-stock-book-row" data-stock-tab="<?= $e($stock_tab) ?>"><td><?= $e($row['no_lot'] ?? '-') ?> / <?= $e($format_expired_date($row['expired_date'] ?? '')) ?></td><td class="text-right"><?= number_format($book_qty, 0, ',', '.') ?></td><td class="text-right"><?= number_format($pending_qty, 0, ',', '.') ?></td><td class="text-right"><?= number_format($team_1_qty, 0, ',', '.') ?></td><td class="text-right"><?= number_format($team_2_qty, 0, ',', '.') ?></td><td class="text-center"><span class="so-lot-status <?= $lot_status_class ?>"><?= $lot_status ?></span></td><td class="text-center"><input type="checkbox" class="js-lot-filter" data-key="<?= $e($filter_key) ?>" title="Tampilkan hasil input expired date ini"></td><td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm so-action-btn js-delete-master-item" data-lot="<?= $e($row['no_lot'] ?? '-') ?>" data-expired="<?= $e($row['expired_date'] ?? '') ?>" title="Hapus stock buku"><i class="fas fa-trash"></i></button></td></tr>
+                                            <tr class="js-stock-book-row" data-stock-tab="<?= $e($stock_tab) ?>"><td><?= $e($format_expired_date($row['expired_date'] ?? '')) ?></td><td class="text-right"><?= number_format($book_qty, 0, ',', '.') ?></td><td class="text-right"><?= number_format($pending_qty, 0, ',', '.') ?></td><td class="text-right"><?= number_format($team_1_qty, 0, ',', '.') ?></td><td class="text-right"><?= number_format($team_2_qty, 0, ',', '.') ?></td><td class="text-center"><span class="so-lot-status <?= $lot_status_class ?>"><?= $lot_status ?></span></td><td class="text-center"><input type="checkbox" class="js-lot-filter" data-key="<?= $e($filter_key) ?>" title="Tampilkan hasil input expired date ini"></td><td class="text-center"><button type="button" class="btn btn-outline-danger btn-sm so-action-btn js-delete-master-item" data-lot="<?= $e($row['no_lot'] ?? '-') ?>" data-expired="<?= $e($row['expired_date'] ?? '') ?>" title="Hapus stock buku"><i class="fas fa-trash"></i></button></td></tr>
                                         <?php endforeach ?></tbody>
                                     </table><?php endif ?>
                                     <div class="so-empty so-filter-empty" id="stockBookFilterEmpty">Data tidak ditemukan untuk tab ini.</div>
@@ -143,7 +150,7 @@
                                         <thead><tr><th>Expired Date</th><th>Qty</th><th>Qty PCS</th><th>Qty Box</th><th>Input By</th><th>Input Source</th><th>#</th></tr></thead>
                                         <tbody><?php foreach ($request_rows as $index => $row) : ?>
                                             <?php $request_json = htmlspecialchars(json_encode($row, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8'); ?>
-                                            <tr class="js-request-row" data-index="<?= $index ?>"><td><?= $e($row['no_lot'] ?? '-') ?> / <?= $e($format_expired_date($row['expired_date'] ?? '')) ?></td><td class="text-right"><?= number_format((int)$row['qty'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_pcs'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_box'], 0, ',', '.') ?></td><td><?= $e($row['input_by']) ?></td><td><?= $e($source_label($row['input_source'] ?? 'manual')) ?></td><td class="text-center"><div class="d-flex justify-content-center" style="gap:5px"><button type="button" class="btn btn-outline-success btn-sm so-action-btn js-add-request" data-row="<?= $request_json ?>" title="Tambah ke hasil opname"><i class="fas fa-plus"></i></button><button type="button" class="btn btn-outline-danger btn-sm so-action-btn js-delete-request" data-row="<?= $request_json ?>" title="Hapus request item"><i class="fas fa-trash"></i></button></div></td></tr>
+                                            <tr class="js-request-row" data-index="<?= $index ?>"><td><?= $e($format_expired_date($row['expired_date'] ?? '')) ?></td><td class="text-right"><?= number_format((int)$row['qty'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_pcs'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_box'], 0, ',', '.') ?></td><td><?= $e($row['input_by']) ?></td><td><?= $e($source_label($row['input_source'] ?? 'manual')) ?></td><td class="text-center"><div class="d-flex justify-content-center" style="gap:5px"><button type="button" class="btn btn-outline-success btn-sm so-action-btn js-add-request" data-row="<?= $request_json ?>" title="Tambah ke hasil opname"><i class="fas fa-plus"></i></button><button type="button" class="btn btn-outline-danger btn-sm so-action-btn js-delete-request" data-row="<?= $request_json ?>" title="Hapus request item"><i class="fas fa-trash"></i></button></div></td></tr>
                                         <?php endforeach ?></tbody>
                                     </table>
                                     <div class="p-2 text-center js-request-pagination"></div>
@@ -168,7 +175,7 @@
                                     ?>
                                         <tr class="so-input-row js-select-opname" data-row="<?= $row_json ?>" data-team="<?= (int)($row['tim_opname'] ?? 0) ?>" data-key="<?= $e($expired_key($row['expired_date'] ?? '', $row['no_lot'] ?? '-')) ?>">
                                             <td><div class="so-cell-main"><?= $e($row['input_by'] ?? '-') ?></div><div class="so-cell-sub">Tim <?= $e($row['tim_opname'] ?? '-') ?> | <?= $e($row['created_at'] ?? $row['input_at'] ?? '-') ?></div></td>
-                                            <td><div class="so-cell-main"><?= $e($row['no_lot'] ?? '-') ?> / <?= $e($format_expired_date($row['expired_date'] ?? '')) ?></div></td>
+                                            <td><div class="so-cell-main"><?= $e($format_expired_date($row['expired_date'] ?? '')) ?></div></td>
                                             <td class="text-right"><?= number_format($book, 0, ',', '.') ?></td><td class="text-right font-weight-bold"><?= number_format((int)$row['qty'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_box'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_pcs'], 0, ',', '.') ?></td>
                                             <td class="text-center"><div class="d-flex justify-content-center" style="gap:5px"><button type="button" class="btn btn-outline-primary btn-sm so-action-btn js-edit-opname" title="Edit Qty"><i class="fas fa-edit"></i></button><button type="button" class="btn btn-outline-danger btn-sm so-action-btn js-delete-opname" title="Delete"><i class="fas fa-trash"></i></button></div></td>
                                         </tr>
@@ -186,7 +193,7 @@
                                 <table class="table table-bordered table-hover so-table">
                                     <thead><tr><th>Input</th><th>Expired Date</th><th>Qty</th><th>Qty Box</th><th>Qty PCS</th><th>#</th></tr></thead>
                                     <tbody><?php foreach ($recycle_rows as $row) : ?>
-                                        <tr><td><div class="so-cell-main"><?= $e($row['input_by']) ?></div><div class="so-cell-sub">Dihapus <?= $e($row['deleted_by']) ?> | <?= $e($row['deleted_at']) ?></div></td><td><div class="so-cell-main"><?= $e($row['no_lot'] ?? '-') ?> / <?= $e($format_expired_date($row['expired_date'] ?? '')) ?></div></td><td class="text-right"><?= number_format((int)$row['qty'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_box'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_pcs'], 0, ',', '.') ?></td><td class="text-center"><button type="button" class="btn btn-outline-success btn-sm so-action-btn js-repost-opname" data-id="<?= (int)$row['id'] ?>" title="Repost"><i class="fas fa-undo"></i></button></td></tr>
+                                        <tr><td><div class="so-cell-main"><?= $e($row['input_by']) ?></div><div class="so-cell-sub">Dihapus <?= $e($row['deleted_by']) ?> | <?= $e($row['deleted_at']) ?></div></td><td><div class="so-cell-main"><?= $e($format_expired_date($row['expired_date'] ?? '')) ?></div></td><td class="text-right"><?= number_format((int)$row['qty'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_box'], 0, ',', '.') ?></td><td class="text-right"><?= number_format((int)$row['qty_pcs'], 0, ',', '.') ?></td><td class="text-center"><button type="button" class="btn btn-outline-success btn-sm so-action-btn js-repost-opname" data-id="<?= (int)$row['id'] ?>" title="Repost"><i class="fas fa-undo"></i></button></td></tr>
                                     <?php endforeach ?></tbody>
                                 </table><?php endif ?>
                             </div>
@@ -262,14 +269,15 @@
                     <div class="alert alert-danger d-none" id="inputOpnameAlert"></div>
                     <input type="hidden" name="kode_barang" value="<?= $e($kode_barang) ?>">
                     <div class="so-modal-context"><strong><?= $e($nama_barang) ?></strong><div class="so-muted"><?= $e($kode_barang) ?> | Dimensi <span id="input_dimensi_text"><?= number_format($dimensi_barang, 0, ',', '.') ?></span></div></div>
-                    <div class="row">
-                        <div class="col-md-6"><div class="so-field-card mb-3"><label>Expired Date</label><select class="form-control" name="master_id" id="input_master_id" required></select></div></div>
-                        <div class="col-md-3"><div class="so-field-card mb-3"><label>Tim Opname</label><select class="form-control" name="tim_opname" id="input_tim_opname" required><option value="1">Tim 1</option><option value="2">Tim 2</option></select></div></div>
-                        <div class="col-md-3"><div class="so-field-card mb-3"><label>Qty Total</label><input type="number" class="form-control" id="input_qty" readonly></div></div>
-                        <div class="col-md-6"><div class="so-field-card is-editable mb-3"><label>Qty Box</label><input type="number" class="form-control" name="qty_box" id="input_qty_box" min="0" step="1" required></div></div>
-                        <div class="col-md-6"><div class="so-field-card is-editable mb-3"><label>Qty PCS</label><input type="number" class="form-control" name="qty_pcs" id="input_qty_pcs" min="0" step="1" required></div></div>
-                        <div class="col-md-12"><div class="so-field-card is-editable mb-3"><label>Keterangan</label><input type="text" class="form-control" name="keterangan" id="input_keterangan" value="ADJUSTMENT" maxlength="80" required></div></div>
+                    <div class="so-input-grid">
+                        <div class="so-field-card so-input-date"><label for="input_master_id">Expired Date</label><select class="form-control" name="master_id" id="input_master_id" required></select></div>
+                        <div class="so-field-card"><label for="input_tim_opname">Tim Opname</label><select class="form-control" name="tim_opname" id="input_tim_opname" required><option value="1">Tim 1</option><option value="2">Tim 2</option></select></div>
+                        <div class="so-field-card is-editable"><label for="input_qty_box">Qty Box</label><input type="number" class="form-control" name="qty_box" id="input_qty_box" min="0" step="1" required></div>
+                        <div class="so-field-card is-editable"><label for="input_qty_pcs">Qty PCS</label><input type="number" class="form-control" name="qty_pcs" id="input_qty_pcs" min="0" step="1" required></div>
+                        <div class="so-field-card so-input-total"><label for="input_qty">Qty</label><input type="number" class="form-control" id="input_qty" aria-describedby="input_qty_formula" readonly></div>
+                        <div class="so-field-card is-editable so-input-note"><label for="input_keterangan">Keterangan</label><input type="text" class="form-control" name="keterangan" id="input_keterangan" value="ADJUSTMENT" maxlength="80" required></div>
                     </div>
+                    <div class="so-muted so-input-formula" id="input_qty_formula">Qty otomatis = Qty Box × Dimensi + Qty PCS.</div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button><button type="submit" class="btn btn-primary" id="btnSaveInputOpname"><i class="fas fa-save"></i> Simpan Input</button></div>
             </form>
@@ -287,6 +295,7 @@
                     <div class="so-field-card is-editable">
                         <label>Dimensi</label>
                         <input type="number" class="form-control" name="dimensi" id="barang_dimensi" min="0" step="1" value="<?= (int)$dimensi_barang ?>" required>
+                        <div class="so-muted mt-2">Menyimpan dimensi akan menghitung ulang Qty hasil input barang ini: Qty Box × Dimensi + Qty PCS.</div>
                     </div>
                 </div>
                 <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Batal</button><button type="submit" class="btn btn-primary" id="btnSaveBarang"><i class="fas fa-save"></i> Simpan</button></div>
@@ -411,7 +420,7 @@ $(function () {
         $('#modalEditOpname').modal('show');
     }
     function formatLotOption(row) {
-        return (row.no_lot || '-') + ' / ' + formatExpiredDate(row.expired_date) + ' | Dimensi ' + (parseInt(row.dimensi || 0, 10) || 0);
+        return formatExpiredDate(row.expired_date) + ' | Dimensi ' + (parseInt(row.dimensi || 0, 10) || 0);
     }
     function selectedInputMaster() {
         var id = String($('#input_master_id').val() || '');
@@ -423,6 +432,9 @@ $(function () {
     function updateInputQtyTotal() {
         var box = parseInt($('#input_qty_box').val() || 0, 10) || 0, pcs = parseInt($('#input_qty_pcs').val() || 0, 10) || 0;
         $('#input_qty').val((box * inputDimensi) + pcs);
+    }
+    function inputMasterDimensi(row) {
+        return parseInt(row && row.dimensi != null ? row.dimensi : productDimensi, 10) || 0;
     }
     function openInputOpnameModal() {
         var select = $('#input_master_id').empty();
@@ -438,7 +450,7 @@ $(function () {
         $('#input_qty_box,#input_qty_pcs').val(0);
         $('#input_keterangan').val('ADJUSTMENT');
         var row = selectedInputMaster();
-        inputDimensi = parseInt((row && row.dimensi) || productDimensi || 0, 10) || 0;
+        inputDimensi = inputMasterDimensi(row);
         $('#input_dimensi_text').text(inputDimensi.toLocaleString('id-ID'));
         updateInputQtyTotal();
         $('#inputOpnameAlert').addClass('d-none').text('');
@@ -535,7 +547,7 @@ $(function () {
     });
     $(document).on('change', '#input_master_id', function () {
         var row = selectedInputMaster();
-        inputDimensi = parseInt((row && row.dimensi) || productDimensi || 0, 10) || 0;
+        inputDimensi = inputMasterDimensi(row);
         $('#input_dimensi_text').text(inputDimensi.toLocaleString('id-ID'));
         updateInputQtyTotal();
     });
