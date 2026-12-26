@@ -1,0 +1,5 @@
+.stock-card-preview{width:100%;max-width:96mm;margin:0 auto;border:1px solid #111827;background:#fff;color:#111827;text-align:center}
+.stock-card-preview .stock-card-name{padding:14px 10px 6px;font-size:15px;font-weight:700;word-break:break-word}
+.stock-card-preview .stock-card-qr{height:200px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.stock-card-preview .stock-card-qr img{width:190px;height:190px;object-fit:contain}
+.stock-card-preview .stock-card-foot{border-top:1px solid #111827;padding:8px;font-size:12px;font-weight:700}

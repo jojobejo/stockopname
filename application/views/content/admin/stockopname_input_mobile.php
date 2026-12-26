@@ -34,6 +34,11 @@
                             </div>
                         </div>
                         <div class="so-user-actions">
+                            <?php if (!empty($can_use_manual_qr)) : ?>
+                            <a href="<?= base_url('admin/stockopname/master_opname') ?>" class="btn btn-info" style="grid-column:1/-1">
+                                <i class="fas fa-qrcode"></i>QR Manual
+                            </a>
+                            <?php endif; ?>
                             <a href="<?= base_url('stockopname/history-input') ?>" class="btn btn-outline-primary">
                                 <i class="fas fa-history"></i>Histori Input
                             </a>

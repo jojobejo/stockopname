@@ -42,9 +42,9 @@ try {
  check($config['zahir_catalog_mode']===(ENVIRONMENT==='production'?'imported':'direct'),'production cannot override source to direct; local direct remains available');
  putenv($previousMode===false?'ZAHIR_CATALOG_MODE':'ZAHIR_CATALOG_MODE='.$previousMode);
  $meta=['source_instance'=>'zahir-local','scope'=>'all','source_file'=>'synthetic.csv'];
- $csv="kode_barang,nama_barang,expired_date,qty_lot,p,l,t\nA1,Test * One,2027-01-01,3.000001,,,\nQ1,Test One,2027-01-01,2,nonsense,-5,1.8\n";
+ $csv="kode_barang,nama_barang,expired_date,qty_lot\nA1,Test * One,2027-01-01,3.000001\nQ1,Test One,2027-01-01,2\n";
  $v=$validator->decode($csv,'csv',$meta);$checksum=hash('sha256',$csv);
- check(!$v['errors'] && !isset($v['rows'][0]['p']) && $v['document']['exported_at']===null,'CSV no metadata; p/l/t invalid or missing ignored');
+ check(!$v['errors'] && !isset($v['rows'][0]['p']) && $v['document']['exported_at']===null,'Legacy CSV without dimensions remains valid with no size update');
  $negative=$validator->decode("kode_barang,nama_barang,expired_date,qty_lot\nN1,Negative,2028-01-01,-1.000001\nZ1,Zero,2028-01-01,0\n",'csv',$meta);
  check(!$negative['errors']&&count($catalog->groupRows($negative['rows']))===0,'zero/negative retained as valid source but inactive catalog');
  rejects(function()use($validator,$meta){$validator->decode('{}','json',$meta);},'JSON upload rejected');
@@ -159,7 +159,7 @@ try {
  }
  if(in_array('--capacity',$argv,true)) {
   $bulk="kode_barang,nama_barang,expired_date,qty_lot,p,l,t\n";
-  for($i=0;$i<10000;$i++)$bulk.='SYN'.$i.',Synthetic '.$i.str_repeat('x',330).",2028-01-01,1.000001,ignored,,\n";
+  for($i=0;$i<10000;$i++)$bulk.='SYN'.$i.',Synthetic '.$i.str_repeat('x',330).",2028-01-01,1.000001,,,\n";
   $start=microtime(true);$bv=$validator->decode($bulk,'csv',$meta);$bc=hash('sha256',$bulk);$bp=$m->preview($bv,$bc);$previewSeconds=microtime(true)-$start;$start=microtime(true);$m->commitSnapshot($bv,$bc,$bp['fingerprint'],'capacity');
   echo 'CAPACITY '.json_encode(['rows'=>10000,'file_bytes'=>strlen($bulk),'preview_seconds'=>$previewSeconds,'commit_seconds'=>microtime(true)-$start,'peak_bytes'=>memory_get_peak_usage(true)]).PHP_EOL;
  }

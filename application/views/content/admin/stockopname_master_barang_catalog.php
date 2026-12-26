@@ -22,11 +22,7 @@ $isSuperadmin = isset($is_superadmin) ? !empty($is_superadmin) : (strtolower(tri
                 <div class="col-12 col-md-6 col-xl-3 mb-3"><button type="button" class="catalog-stat" data-toggle="modal" data-target="#zahirCsvImportModal"><span>Referensi Zahir</span><strong style="font-size:20px"><i class="fas fa-file-upload mr-2" aria-hidden="true"></i>Impor CSV</strong><small>Pilih file dan langsung impor</small></button></div>
                 <div class="col-12 col-md-6 col-xl-3 mb-3"><button type="button" class="catalog-stat" data-status=""><span>Total Data</span><strong id="catalogTotal">0</strong><small>Kelompok nama dan expired date</small></button></div>
                 <div class="col-12 col-md-6 col-xl-3 mb-3">
-                    <?php if ($isSuperadmin): ?>
                         <a class="catalog-stat" href="<?= base_url('admin/stockopname/master_opname/qty-zero') ?>"><span>Total Barang Qty 0</span><strong id="catalogQtyZero">0</strong><small>Master opname lokal · lihat data qty 0</small></a>
-                    <?php else: ?>
-                        <div class="catalog-stat" style="cursor:default"><span>Total Barang Qty 0</span><strong id="catalogQtyZero">0</strong><small>Data katalog Zahir</small></div>
-                    <?php endif; ?>
                 </div>
                 <div class="col-12 col-md-6 col-xl-3 mb-3"><button type="button" class="catalog-stat" data-status="generated"><span>QR Code Selesai</span><strong id="catalogQrDone">0</strong><small>Jumlah barang siap · filter selesai</small></button></div>
                 <div class="col-12 col-md-6 col-xl-3 mb-3"><button type="button" class="catalog-stat" data-status="not_generated"><span>QR Code Pending</span><strong id="catalogQrPending">0</strong><small>Jumlah barang pending · filter pending</small></button></div>
@@ -132,17 +128,13 @@ $isSuperadmin = isset($is_superadmin) ? !empty($is_superadmin) : (strtolower(tri
         </div></section>
 <?php endif; ?>
 <?php $this->load->view('content/admin/stockopname_zahir_import_modal'); ?>
+<link rel="stylesheet" href="<?= base_url('assets/css/stockopname-stock-card-preview.css') ?>">
 <style>
     .catalog-stat{width:100%;min-height:112px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:16px;border:1px solid #dfe5ec;border-left:4px solid #0f766e;border-radius:8px;background:#fff;color:#172033;text-decoration:none;cursor:pointer}
     .catalog-stat:hover,.catalog-stat.active{border-color:#0f766e;color:#172033;text-decoration:none;box-shadow:0 0 0 3px rgba(15,118,110,.12)}
     .catalog-stat span{font-size:11px;font-weight:800;text-transform:uppercase;color:#64748b}.catalog-stat strong{font-size:28px;line-height:1.15;margin-top:8px}.catalog-stat small{font-size:11px;color:#64748b;margin-top:5px}
     .catalog-print{width:100%;min-height:112px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;padding:16px;border:0;border-left:4px solid #0759b7;border-radius:8px;background:#0878ef;color:#fff;cursor:pointer}.catalog-print:disabled{opacity:.65;cursor:not-allowed}.catalog-print i{font-size:18px}.catalog-print strong{font-size:15px;margin-top:8px}.catalog-print small{font-size:11px;margin-top:6px}
     #tableMasterBarangZahir tbody tr{cursor:pointer}#tableMasterBarangZahir tbody tr.selected{background:#e8f4ff}
-    .stock-card-preview{width:100%;max-width:96mm;margin:0 auto;border:1px solid #111827;background:#fff;color:#111827;text-align:center}
-    .stock-card-preview .stock-card-name{padding:14px 10px 6px;font-size:15px;font-weight:700;word-break:break-word}
-    .stock-card-preview .stock-card-qr{height:200px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
-    .stock-card-preview .stock-card-qr img{width:190px;height:190px;object-fit:contain}
-    .stock-card-preview .stock-card-foot{border-top:1px solid #111827;padding:8px;font-size:12px;font-weight:700}
     .queue-item{border-left:3px solid #0f766e;margin-bottom:6px;border-radius:4px;background:#f8fafc;padding:8px 10px;cursor:pointer;transition:all .15s ease}
     .queue-item:hover{background:#f1f5f9;box-shadow:0 2px 6px rgba(0,0,0,.06)}
     .queue-item.active{border-left-color:#0878ef;background:#eff6ff}

@@ -1,4 +1,13 @@
 <?php
+
+// Hasil awal dan adjustment opname: all endpoints enforce Superadmin access.
+$route['admin/stockopname/hasil/batches'] = 'admin/C_Stockopname_hasil/batches';
+$route['admin/stockopname/hasil/result'] = 'admin/C_Stockopname_hasil/result';
+$route['admin/stockopname/hasil/rows'] = 'admin/C_Stockopname_hasil/rows';
+$route['admin/stockopname/hasil/save'] = 'admin/C_Stockopname_hasil/save';
+$route['admin/stockopname/adjustment-opname'] = 'admin/C_Stockopname_hasil/index';
+$route['admin/stockopname/adjustment-opname/import'] = 'admin/C_Stockopname_hasil/import';
+$route['admin/stockopname/adjustment-opname/template'] = 'admin/C_Stockopname_hasil/template';
 defined('BASEPATH') or exit('No direct script access allowed');
 
 $route['master/wilayah'] = 'master/C_Wilayah/index';
@@ -130,8 +139,10 @@ $route['admin/stockopname/master_opname/list']     = 'admin/C_Stockopname/ajax_m
 $route['admin/stockopname/master_opname/ajax-list'] = 'admin/C_Stockopname/ajax_master_barang_list';
 $route['admin/stockopname/master_opname/detail']   = 'admin/C_Stockopname/ajax_master_barang_detail';
 $route['admin/stockopname/master_opname/update']   = 'admin/C_Stockopname/ajax_update_master_barang';
+$route['admin/stockopname/master_opname/delete-item'] = 'admin/C_Stockopname/ajax_delete_master_barang_item';
 $route['admin/stockopname/master_opname/item-search'] = 'admin/C_Stockopname/ajax_master_barang_source_search';
 $route['admin/stockopname/master_opname/create']   = 'admin/C_Stockopname/ajax_create_master_barang';
+$route['admin/stockopname/master_opname/manual-qr'] = 'admin/C_Stockopname/ajax_create_manual_qr';
 $route['admin/stockopname/master_barang']          = 'keuangan/C_Keuangan/master_barang';
 $route['admin/stockopname/master_barang/catalog']  = 'admin/C_Stockopname/master_barang_catalog';
 $route['admin/stockopname/master_barang/data/list'] = 'keuangan/C_Keuangan/master_barang_list';
@@ -167,13 +178,18 @@ $route['admin/stockopname/barang-pending/detail']  = 'admin/C_Stockopname/ajax_b
 $route['admin/stockopname/barang-pending/save']    = 'admin/C_Stockopname/ajax_save_barang_pending';
 $route['admin/stockopname/barang-pending/delete']  = 'admin/C_Stockopname/ajax_delete_barang_pending';
 $route['admin/stockopname/barang-pending/export-csv'] = 'admin/C_Stockopname/barang_pending_export_csv';
+$route['admin/stockopname/barang-pending/template'] = 'admin/C_Stockopname/barang_pending_template';
+$route['admin/stockopname/barang-pending/import'] = 'admin/C_Stockopname/barang_pending_import';
 $route['admin/stockopname/master_opname/qty-zero'] = 'admin/C_Stockopname/master_barang_qty_zero';
 $route['admin/stockopname/master_opname/qty-zero/export-excel'] = 'admin/C_Stockopname/export_master_opname_qty_zero_excel';
 $route['admin/stockopname/master_opname/qty-zero/list'] = 'admin/C_Stockopname/ajax_master_barang_qty_zero_list';
+$route['admin/stockopname/master_opname/qty-zero/create'] = 'admin/C_Stockopname/ajax_create_qty_zero_item';
+$route['admin/stockopname/master_opname/qty-zero/delete'] = 'admin/C_Stockopname/ajax_delete_qty_zero_item';
 $route['admin/stockopname/master_opname/qty-zero/ajax-list'] = 'admin/C_Stockopname/ajax_master_barang_qty_zero_list';
 $route['admin/stockopname/master_opname/qty-zero/detail'] = 'admin/C_Stockopname/ajax_master_barang_qty_zero_detail';
 $route['admin/stockopname/master_opname/qty-zero/generate-qrcode'] = 'admin/C_Stockopname/ajax_generate_qrcode_qty_zero';
 $route['admin/stockopname/master_opname/qty-zero/print-qrcode/(:num)'] = 'admin/C_Stockopname/print_qrcode_qty_zero/$1';
+$route['admin/stockopname/master_opname/qty-zero/print-selected'] = 'admin/C_Stockopname/print_qty_zero_selected';
 $route['admin/stockopname/qrcode/summary']         = 'admin/C_Stockopname/qrcode_summary';
 $route['admin/stockopname/qrcode/generate_batch']  = 'admin/C_Stockopname/qrcode_generate_batch';
 $route['admin/stockopname/qrcode/retry_failed']    = 'admin/C_Stockopname/qrcode_retry_failed';
@@ -643,3 +659,5 @@ $route['admin/stockopname/master_opname/duplicates/list'] = 'admin/C_Stockopname
 $route['admin/stockopname/master_opname/duplicates/resolve'] = 'admin/C_Stockopname/ajax_master_duplicates_resolve';
 $route['admin/stockopname/master_opname/duplicates/bulk-preview'] = 'admin/C_Stockopname/ajax_master_duplicates_bulk_preview';
 $route['admin/stockopname/master_opname/duplicates/bulk-resolve'] = 'admin/C_Stockopname/ajax_master_duplicates_bulk_resolve';
+
+$route['admin/stockopname/barang-pending/delete-all'] = 'admin/C_Stockopname/ajax_delete_all_barang_pending';

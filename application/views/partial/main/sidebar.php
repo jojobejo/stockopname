@@ -103,6 +103,9 @@
         <nav class="mt-2">
           <ul class="nav nav-pills nav-sidebar flex-column" data-widget="treeview" role="menu" data-accordion="false">
             <?php $renderDynamicMenu($dynamicSidebarTree); ?>
+            <?php if ($isSuperadmin): ?>
+            <li class="nav-item"><a href="<?= base_url('admin/stockopname/adjustment-opname') ?>" class="nav-link <?= $activeSidebarPath === 'admin/stockopname/adjustment-opname' ? 'active' : '' ?>"><i class="fas fa-sliders-h nav-icon"></i><p>Adjustment Opname</p></a></li>
+            <?php endif; ?>
             <li class="nav-item">
               <a href="<?php echo base_url('logout') ?>" class="nav-link">
                 <i class="nav-icon fas fa-sign-out-alt"></i>
@@ -136,6 +139,11 @@
                 <li class="nav-item">
                   <a href="<?= base_url('admin/stockopname/monitoring') ?>" class="nav-link <?= $activeSidebarPath === 'admin/stockopname/monitoring' ? 'active' : '' ?>">
                     <i class="fas fa-desktop nav-icon"></i><p>Monitoring</p>
+                  </a>
+                </li>
+                <li class="nav-item">
+                  <a href="<?= base_url('admin/stockopname/adjustment-opname') ?>" class="nav-link <?= $activeSidebarPath === 'admin/stockopname/adjustment-opname' ? 'active' : '' ?>">
+                    <i class="fas fa-sliders-h nav-icon"></i><p>Adjustment Opname</p>
                   </a>
                 </li>
                 <li class="nav-item">

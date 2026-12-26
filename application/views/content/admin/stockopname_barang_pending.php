@@ -3,7 +3,7 @@ defined('BASEPATH') or exit('No direct script access allowed');
 $pendingMasterOptions = $pending_master_options ?? [];
 $kodeOptions = [];
 foreach ($pendingMasterOptions as $option) {
-    $kode = (string)($option['kode_barang'] ?? '');
+    $kode = (string)($option['nama_barang'] ?? '');
     if ($kode !== '' && !isset($kodeOptions[$kode])) {
         $kodeOptions[$kode] = (string)($option['nama_barang'] ?? '');
     }
@@ -18,6 +18,8 @@ foreach ($pendingMasterOptions as $option) {
             <div class="container-fluid d-flex align-items-center justify-content-between">
                 <h1 class="m-0"><?= html_escape($page_heading ?? 'Barang Pending') ?></h1>
                 <div>
+                    <button type="button" id="btnHapusSemuaPending" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i> Hapus Semua Data Pending</button>
+                    <a href="<?= base_url('admin/stockopname/barang-pending/template') ?>" class="btn btn-outline-primary btn-sm"><i class="fas fa-download"></i> Unduh Template Excel</a>
                     <a href="<?= base_url('admin/stockopname/barang-pending/export-csv') ?>" class="btn btn-success btn-sm">
                         <i class="fas fa-file-csv"></i> Export CSV
                     </a>
@@ -28,10 +30,25 @@ foreach ($pendingMasterOptions as $option) {
             </div>
         </section>
         <section class="content">
-            <?php if (!empty($summary['unmatched_count'])): ?>
-            <div class="alert alert-warning mx-3"><?= (int)$summary['unmatched_count'] ?> baris pending belum cocok kode barang, lot, dan expired. Lengkapi pemetaan di Barang Pending agar masuk stok pembanding.</div>
-            <?php endif; ?>
+            <div id="pendingUnmatchedWarning" class="alert alert-warning mx-3"<?= empty($summary['unmatched_count']) ? ' style="display:none"' : '' ?>><span id="pendingUnmatchedCount"><?= (int)($summary['unmatched_count'] ?? 0) ?></span> baris pending belum cocok nama barang dan expired date. Lengkapi pemetaan di Barang Pending agar masuk stok pembanding.</div>
             <div class="container-fluid">
+                <div class="card mx-0">
+                    <div class="card-header font-weight-bold"><i class="fas fa-file-excel mr-1"></i> Import Excel Pending Opname</div>
+                    <div class="card-body">
+                        <form id="formImportPending" enctype="multipart/form-data">
+                            <div class="form-row align-items-end">
+                                <div class="col-md-8 form-group">
+                                    <label for="fileImportPending">File Excel (.xlsx, maksimal 5 MB / 5.000 baris)</label>
+                                    <input type="file" id="fileImportPending" name="file" accept=".xlsx" class="form-control-file" required>
+                                </div>
+                                <div class="col-md-4 form-group"><button type="submit" id="btnImportPending" class="btn btn-primary"><i class="fas fa-upload"></i> Import Excel</button></div>
+                            </div>
+                        </form>
+                        <p class="small text-muted mb-1">Gunakan enam kolom: kd_faktur, tgl_transksi, kode_barang, nama barang, expired date, qty. Template lama dengan tambahan qty_pcs dan qty_box tetap diterima. Isi tanggal YYYY-MM-DD atau DD/MM/YYYY; simpan kode sebagai teks agar nol awal tetap utuh.</p>
+                        <p class="small text-muted mb-0">Pencocokan dan penjumlahan qty menggunakan nama barang + expired date. Kode barang dan lot hanya informasi. Impor menambah data; hanya baris identik (faktur, tanggal transaksi, kode, nama, expired, qty) yang diabaikan; qty berbeda tetap masuk. Faktur berbeda tetap diimpor meskipun nama dan expired sama. Kesalahan data membatalkan seluruh file. Hanya qty yang disimpan dan ditambahkan ke stok buku. Kolom Excel qty_pcs dan qty_box diabaikan dan boleh kosong.</p>
+                        <div id="importPendingResult" class="mt-2" role="status" aria-live="polite"></div>
+                    </div>
+                </div>
                 <style>
                     .pending-panel{background:#fff;border:1px solid #e2e8f0;border-radius:8px;box-shadow:0 8px 22px rgba(16,24,40,.06)}
                     .pending-panel .card-header{background:#fff;border-bottom:1px solid #e2e8f0;font-weight:700}
@@ -53,29 +70,33 @@ foreach ($pendingMasterOptions as $option) {
                             <div class="card-header"><i class="fas fa-box-open mr-1"></i> Input Barang Pending</div>
                             <form id="formBarangPending" class="card-body">
                                 <input type="hidden" name="id" id="pendingId">
-                                <input type="hidden" name="no_lot" id="noLot"><input type="hidden" name="expired_date" id="pendingExpiredValue">
+                                <input type="hidden" name="nama_barang" id="namaBarang"><input type="hidden" name="expired_date" id="pendingExpiredValue">
                                 <div class="form-group">
                                     <label>Kode faktur</label>
                                     <input name="kd_do" id="kdDo" class="form-control pending-code" maxlength="100" required>
                                 </div>
                                 <div class="form-group">
-                                    <label>Kode barang</label>
-                                    <select name="kode_barang" id="kodeBarang" class="form-control pending-code" required>
-                                        <option value="">Pilih kode barang</option>
+                                    <label>Nama barang</label>
+                                    <select id="kodeBarang" class="form-control" required>
+                                        <option value="">Pilih nama barang</option>
                                         <?php foreach ($kodeOptions as $kode => $nama): ?>
-                                            <option value="<?= html_escape($kode) ?>" data-kode="<?= html_escape($kode) ?>" data-nama="<?= html_escape($nama) ?>"><?= html_escape($kode . ' - ' . $nama) ?></option>
+                                            <option value="<?= html_escape($kode) ?>" data-nama="<?= html_escape($nama) ?>"><?= html_escape($nama) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
                                 <div class="form-group">
-                                    <label>Nama barang</label>
-                                    <textarea name="nama_barang" id="namaBarang" class="form-control" rows="3" readonly required></textarea>
+                                    <label>Kode barang (informasi)</label>
+                                    <input name="kode_barang" id="pendingCodeInfo" class="form-control" maxlength="50">
+                                </div>
+                                <div class="form-group">
+                                    <label>Lot (informasi)</label>
+                                    <input name="no_lot" id="noLot" class="form-control" maxlength="100" value="-">
                                 </div>
                                 <div class="form-row">
                                     <div class="col-8 form-group">
                                         <label>Expired date</label>
                                         <select id="expiredDate" class="form-control" required disabled>
-                                            <option value="">Pilih kode barang dulu</option>
+                                            <option value="">Pilih nama barang dulu</option>
                                         </select>
                                     </div>
                                     <div class="col-4 form-group">
@@ -84,9 +105,7 @@ foreach ($pendingMasterOptions as $option) {
                                     </div>
                                 </div>
                                 <div class="form-row">
-                                    <div class="col-4 form-group"><label>Qty PCS</label><input name="qty_pcs" id="qtyPcs" type="number" min="0" step="1" class="form-control" value="0" required></div>
-                                    <div class="col-4 form-group"><label>Qty Box</label><input name="qty_box" id="qtyBox" type="number" min="0" step="1" class="form-control" value="0" required></div>
-                                    <div class="col-4 form-group"><label>Qty</label><input name="qty" id="qty" type="number" min="0" step="1" class="form-control" value="0" readonly required></div>
+                                    <div class="col-4 form-group"><label>Qty</label><input name="qty" id="qty" type="number" min="0" step="1" class="form-control" value="0" required></div>
                                 </div>
                                 <div class="d-flex">
                                     <button type="submit" id="btnSimpanPending" class="btn btn-primary flex-fill mr-2"><i class="fas fa-save"></i> Simpan</button>
@@ -97,8 +116,13 @@ foreach ($pendingMasterOptions as $option) {
                     </div>
                     <div class="col-lg-8 mb-3">
                         <div class="card pending-panel">
-                            <div class="card-header d-flex justify-content-between align-items-center">
+                            <div class="card-header d-flex flex-wrap justify-content-between align-items-center">
                                 <span>Data Pending</span>
+                                <select id="filterStatusPending" class="form-control form-control-sm my-1" style="width:auto;max-width:100%" aria-label="Filter status pending">
+                                    <option value="">Semua Status</option>
+                                    <option value="unmatched">Perlu Dipetakan Kembali</option>
+                                    <option value="matched">Masuk Pembanding</option>
+                                </select>
                                 <div class="input-group input-group-sm" style="max-width:360px">
                                     <input type="search" class="form-control" id="searchPending" placeholder="Cari barang pending">
                                     <div class="input-group-append">
@@ -148,8 +172,9 @@ window.addEventListener('load', function () {
     var masterRows = <?= json_encode($pendingMasterOptions, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?> || [];
     var masterByCode = {};
     var pendingPage = 1;
+    function pendingName(value) { return String(value || '').replace(/\*/g, '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
     masterRows.forEach(function (row) {
-        var kode = String(row.kode_barang || '');
+        var kode = pendingName(row.nama_barang);
         if (!masterByCode[kode]) { masterByCode[kode] = []; }
         masterByCode[kode].push(row);
     });
@@ -167,7 +192,7 @@ window.addEventListener('load', function () {
         $('#kodeBarang').select2({
             theme: 'bootstrap4',
             width: '100%',
-            placeholder: 'Cari kode barang atau nama barang',
+            placeholder: 'Cari nama barang',
             allowClear: true,
             matcher: function (params, data) {
                 var term = $.trim(params.term || '').toLowerCase();
@@ -189,17 +214,13 @@ window.addEventListener('load', function () {
     }
     function selectedMasterRow() {
         var kode = $('#kodeBarang').val(), expired = $('#expiredDate').val();
-        var rows = masterByCode[kode] || [];
+        var rows = masterByCode[pendingName(kode)] || [];
         for (var i = 0; i < rows.length; i++) {
             if (String(rows[i].id) === String(expired || '')) { return rows[i]; }
         }
         return null;
     }
-    function recalcQty() {
-        var dimensi = toInt($('#dimensi').val());
-        var qty = (toInt($('#qtyBox').val()) * dimensi) + toInt($('#qtyPcs').val());
-        $('#qty').val(qty);
-    }
+    function recalcQty() {}
     function setMasterFields() {
         var row = selectedMasterRow();
         if (!row) {
@@ -207,29 +228,27 @@ window.addEventListener('load', function () {
         }
         if (!row) {
             $('#namaBarang').val('');
-            $('#noLot').val('');
             $('#dimensi').val(0);
             recalcQty();
             return null;
         }
         $('#namaBarang').val(row.nama_barang || '');
-        $('#noLot').val(row.no_lot || '-');
         $('#pendingExpiredValue').val(row.expired_date || '');
         $('#dimensi').val(toInt(row.dimensi));
         recalcQty();
         return row;
     }
     function populateExpiredOptions(kode, selected, lot) {
-        var rows = masterByCode[kode] || [];
+        var rows = masterByCode[pendingName(kode)] || [];
         var html = rows.length ? '<option value="">Pilih expired date</option>' : '<option value="">Tidak ada expired date</option>';
         rows.forEach(function (row) {
             var expired = String(row.expired_date || '');
-            var label = (row.no_lot || '-') + ' / ' + expired + ' | Qty: ' + toInt(row.qty) + ' | Dimensi: ' + toInt(row.dimensi);
+            var label = expired + ' | Qty: ' + toInt(row.qty) + ' | Dimensi: ' + toInt(row.dimensi);
             html += '<option value="' + esc(row.id) + '">' + esc(label) + '</option>';
         });
         $('#expiredDate').html(html).prop('disabled', !rows.length);
         if (selected) {
-            var match = rows.filter(function (row) { return row.expired_date === selected && String(row.no_lot || '-') === String(lot || '-'); })[0];
+            var match = rows.filter(function (row) { return row.expired_date === selected; })[0];
             $('#expiredDate').val(match ? match.id : '');
         }
         setMasterFields();
@@ -238,7 +257,7 @@ window.addEventListener('load', function () {
         $('#formBarangPending')[0].reset();
         $('#pendingId').val('');
         $('#noLot').val('');
-        $('#qty,#qtyPcs,#qtyBox,#dimensi').val(0);
+        $('#qty,#dimensi').val(0);
         $('#kodeBarang').val('');
         refreshKodeBarangSelect2();
         populateExpiredOptions('', '');
@@ -250,6 +269,8 @@ window.addEventListener('load', function () {
         $('#statTotalQty').text(summary.total_qty || 0);
         $('#statTotalPcs').text(summary.total_qty_pcs || 0);
         $('#statTotalBox').text(summary.total_qty_box || 0);
+        $('#pendingUnmatchedCount').text(summary.unmatched_count || 0);
+        $('#pendingUnmatchedWarning').toggle(toInt(summary.unmatched_count) > 0);
     }
     function renderPagination(pagination) {
         pagination = pagination || {};
@@ -276,14 +297,19 @@ window.addEventListener('load', function () {
         if (!row) { notify('error', 'Data pending tidak ditemukan.'); return; }
         $('#pendingId').val(row.id);
         $('#kdDo').val(row.kd_do || '');
-        if (!masterByCode[row.kode_barang] && $('#kodeBarang option[value="' + String(row.kode_barang).replace(/"/g, '\\"') + '"]').length === 0) {
-            $('#kodeBarang').append('<option value="' + esc(row.kode_barang) + '" data-kode="' + esc(row.kode_barang) + '" data-nama="' + esc(row.nama_barang || '') + '">' + esc(row.kode_barang + ' - data lama') + '</option>');
-        }
-        $('#kodeBarang').val(row.kode_barang);
+        $('#pendingCodeInfo').val(row.kode_barang || '');
+        $('#noLot').val(row.no_lot || '-');
+        var name = row.master_nama_barang || row.nama_barang || '';
+        var $nameOption = $('#kodeBarang option').filter(function () { return pendingName(this.value) === pendingName(name); }).first();
+        if (!$nameOption.length) {
+            $('#kodeBarang').append('<option value="' + esc(name) + '" data-nama="' + esc(name) + '">' + esc(name + ' - data lama') + '</option>');
+        } else { name = $nameOption.val(); }
+        $('#kodeBarang').val(name);
         refreshKodeBarangSelect2();
-        $('#qtyPcs').val(row.qty_pcs);
-        $('#qtyBox').val(row.qty_box);
-        populateExpiredOptions(row.kode_barang, row.expired_date, row.no_lot);
+        $('#qty').val(row.qty);
+
+        populateExpiredOptions(name, row.expired_date);
+        $('#namaBarang').val(row.nama_barang || '');
         if (!selectedMasterRow()) {
             $('#namaBarang').val(row.nama_barang);
             $('#noLot').val(row.no_lot);
@@ -310,16 +336,16 @@ window.addEventListener('load', function () {
         if (resetSearch) { $('#searchPending').val(''); }
         pendingPage = page || pendingPage || 1;
         $('#barangPendingRows').html('<tr><td colspan="8" class="text-center text-muted p-4">Memuat data...</td></tr>');
-        $.getJSON('<?= base_url('admin/stockopname/barang-pending/list') ?>', {keyword: $.trim($('#searchPending').val()), page: pendingPage}, function (res) {
+        $.getJSON('<?= base_url('admin/stockopname/barang-pending/list') ?>', {keyword: $.trim($('#searchPending').val()), status: $('#filterStatusPending').val(), page: pendingPage}, function (res) {
             if (!res.status) { notify('error', res.message || 'Gagal memuat data'); return; }
             updateSummary(res.data.summary);
             renderPagination(res.data.pagination);
             var rows = res.data.rows || [];
             pendingRows = {};
-            if (!rows.length) { $('#barangPendingRows').html('<tr><td colspan="8" class="text-center text-muted p-4">Belum ada data pending.</td></tr>'); return; }
+            if (!rows.length) { $('#barangPendingRows').html('<tr><td colspan="8" class="text-center text-muted p-4">Tidak ada data pending yang sesuai filter.</td></tr>'); return; }
             $('#barangPendingRows').html(rows.map(function (row) {
                 pendingRows[row.id] = row;
-                var badge = parseInt(row.master_id || 0, 10) > 0 ? '<span class="badge badge-success">Masuk pembanding</span>' : '<span class="badge badge-warning">Perlu pemetaan admin</span>';
+                var badge = parseInt(row.master_id || 0, 10) > 0 ? '<span class="badge badge-success">Masuk pembanding</span>' : '<span class="badge badge-warning">Perlu dipetakan kembali</span>';
                 return '<tr>' +
                     '<td class="pending-code">' + esc(row.kode_barang) + '</td>' +
                     '<td>' + esc(row.nama_barang) + '</td>' +
@@ -342,8 +368,47 @@ window.addEventListener('load', function () {
             $('#barangPendingRows').html('<tr><td colspan="8" class="text-center text-danger p-4">Gagal memuat data pending.</td></tr>');
         });
     }
+    $('#btnHapusSemuaPending').on('click', function () {
+        var $button = $(this);
+        var runDelete = function () {
+            $button.prop('disabled', true);
+            var data = {confirmation:'HAPUS SEMUA'};
+            var csrf = <?= json_encode($this->config->item('csrf_protection') ? ['name' => $this->security->get_csrf_token_name(), 'hash' => $this->security->get_csrf_hash()] : null) ?>;
+            if (csrf && csrf.name) { data[csrf.name] = csrf.hash; }
+            $.ajax({url:'<?= base_url('admin/stockopname/barang-pending/delete-all') ?>',type:'POST',dataType:'json',data:data})
+                .done(function (res) {
+                    notify(res.status ? 'success' : 'error', res.message || 'Data diproses');
+                    if (res.status) { resetForm(); $('#searchPending').val(''); loadRows(false, 1); }
+                })
+                .fail(function () { notify('error', 'Server gagal menghapus semua data pending.'); })
+                .always(function () { $button.prop('disabled', false); });
+        };
+        var message = 'Seluruh data pending akan dihapus, termasuk data di luar pencarian dan halaman ini. Stok buku kembali tanpa tambahan pending. Ekspor CSV terlebih dahulu bila diperlukan. Tindakan ini tidak dapat dibatalkan.';
+        if (typeof Swal !== 'undefined') {
+            Swal.fire({icon:'warning',title:'Hapus semua data pending?',text:message,showCancelButton:true,confirmButtonText:'Ya, hapus semua',cancelButtonText:'Batal',confirmButtonColor:'#dc3545'})
+                .then(function (result) { if (result.isConfirmed) { runDelete(); } });
+        } else if (confirm(message)) { runDelete(); }
+    });
     $('#btnResetPending').on('click', resetForm);
+    $('#formImportPending').on('submit', function (event) {
+        event.preventDefault();
+        var file = $('#fileImportPending')[0].files[0];
+        var $result = $('#importPendingResult'), $button = $('#btnImportPending');
+        if (!file || !/\.xlsx$/i.test(file.name) || file.size > 5 * 1024 * 1024) {
+            $result.attr('class', 'alert alert-danger mt-2').text('Pilih file .xlsx maksimal 5 MB.'); return;
+        }
+        $button.prop('disabled', true).text('Mengimpor...');
+        $result.attr('class', 'mt-2 text-muted').text('Memvalidasi dan mengimpor data...');
+        $.ajax({url:'<?= base_url('admin/stockopname/barang-pending/import') ?>',type:'POST',dataType:'json',data:new FormData(this),processData:false,contentType:false})
+            .done(function (res) {
+                $result.attr('class', 'alert mt-2 ' + (res.status ? 'alert-success' : 'alert-danger')).text(res.message || 'Impor selesai.');
+                if (res.status) { $('#formImportPending')[0].reset(); loadRows(false, 1); }
+            })
+            .fail(function (xhr) { $result.attr('class', 'alert alert-danger mt-2').text((xhr.responseJSON && xhr.responseJSON.message) || 'Impor gagal. Periksa koneksi dan batas unggah server.'); })
+            .always(function () { $button.prop('disabled', false).html('<i class="fas fa-upload"></i> Import Excel'); });
+    });
     $('#btnRefreshPending').on('click', function () { loadRows(true, 1); });
+    $('#filterStatusPending').on('change', function () { loadRows(false, 1); });
     $('#btnCariPending').on('click', function () { loadRows(false, 1); });
     $('#searchPending').on('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); loadRows(false, 1); } });
     $('#pendingPagination').on('click', '.btn-page-pending', function () {
@@ -385,7 +450,7 @@ window.addEventListener('load', function () {
     });
     $('#kodeBarang').on('change', function () { populateExpiredOptions($(this).val(), ''); });
     $('#expiredDate').on('change', setMasterFields);
-    $('#qtyPcs,#qtyBox').on('input', recalcQty);
+
     initKodeBarangSelect2();
     populateExpiredOptions('', '');
     loadRows(false, 1);

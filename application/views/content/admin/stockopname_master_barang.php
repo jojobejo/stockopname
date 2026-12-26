@@ -44,10 +44,12 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                                 <i class="fas fa-boxes"></i> Qty Aktif
                             </a>
                         <?php endif; ?>
-                        <?php if ($canViewMasterOpname) : ?>
-                            <button type="button" class="btn btn-primary btn-sm" id="btnTambahMaster" data-toggle="modal" data-target="#modalTambahMaster">
-                                <i class="fas fa-plus"></i> Tambah Master
+                        <?php if (!empty($can_use_manual_qr) && !$isQtyZeroPage) : ?>
+                            <button type="button" class="btn btn-info btn-sm" data-toggle="modal" data-target="#modalManualQr">
+                                <i class="fas fa-qrcode"></i> QR Manual
                             </button>
+                        <?php endif; ?>
+                        <?php if ($canViewMasterOpname) : ?>
                             <button type="button" class="btn btn-primary btn-sm" id="btnRefreshMasterBarang">
                                 <i class="fas fa-sync-alt"></i> Refresh
                             </button>
@@ -113,6 +115,13 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                         </div>
                     </div>
                     <div class="col-12 col-md-6 col-xl-3 mb-3">
+                        <a class="mb-stat d-block" href="<?= base_url('admin/stockopname/master_opname/qty-zero') ?>" style="text-decoration:none">
+                            <div class="mb-stat-label">Total Barang Qty 0</div>
+                            <div class="mb-stat-value" id="mainQtyZeroTotal"><?= $qtyZeroCount ?></div>
+                            <div class="mb-stat-meta">Klik untuk daftar, generate QR, dan print tercentang</div>
+                        </a>
+                    </div>
+                    <div class="col-12 col-md-6 col-xl-3 mb-3">
                         <button type="button" class="mb-stat filter-card" data-qrcode-status="generated">
                             <div class="mb-stat-label">QR Barang Tersedia</div>
                             <div class="mb-stat-value" id="qrDoneItem">0</div>
@@ -166,6 +175,9 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                             </button>
                             <button type="button" class="btn btn-outline-success btn-sm js-export-master-opname">
                                 <i class="fas fa-file-excel"></i> Export Excel Master Opname
+                            </button>
+                            <button type="button" class="btn btn-primary btn-sm" id="btnTambahMaster" data-toggle="modal" data-target="#modalTambahMaster">
+                                <i class="fas fa-plus"></i> Tambah Manual Master Opname Buku
                             </button>
                         </div>
                         <div id="masterImportResult" role="status" class="mt-2"></div>
@@ -261,7 +273,7 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                                             <th>Expired Date</th>
                                             <th>Qty</th>
                                             <th>Qty Pcs</th>
-                                            <th>Qty Box</th><th>Qty Pending</th><th>Pending Box</th><th>Pending Pcs</th>
+                                            <th>Qty Box</th><th title="Total pending kelompok nama + expired; jangan dijumlah ulang antar lot">Qty Pending</th><th title="Total kelompok nama + expired">Pending Box</th><th title="Total kelompok nama + expired">Pending Pcs</th>
                                             <th>Status Master Barang</th>
                                             <th class="text-center">#</th>
                                         </tr>
@@ -357,7 +369,7 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
         <div class="modal-dialog modal-lg" role="document">
             <form class="modal-content" id="formTambahMaster" autocomplete="off">
                 <div class="modal-header">
-                    <h5 class="modal-title" id="modalTambahMasterTitle"><i class="fas fa-plus-circle mr-1"></i> Tambah Master Opname</h5>
+                    <h5 class="modal-title" id="modalTambahMasterTitle"><i class="fas fa-plus-circle mr-1"></i> Tambah Manual Master Opname Buku</h5>
                     <button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button>
                 </div>
                 <div class="modal-body">
@@ -365,7 +377,7 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                         <label for="masterSourceSearch">Cari barang</label>
                         <input type="search" class="form-control" id="masterSourceSearch" placeholder="Ketik nama atau kode barang (minimal 2 karakter)">
                         <div class="list-group master-source-result" id="masterSourceResult" style="display:none"></div>
-                        <small class="form-text text-muted">Sumber data: <code>tb_master_barang_all</code>.</small>
+                        <small class="form-text text-muted">Pilih barang untuk mengisi kode, nama, dan isi per box sesuai Master Barang.</small>
                     </div>
                     <input type="hidden" name="source_id" id="masterSourceId">
                     <div class="alert alert-light border mb-3" id="masterSourceSelected">Pilih barang dari hasil pencarian untuk mengisi data dan dimensi.</div>
@@ -374,9 +386,10 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
                         <div class="col-md-6 form-group"><label>Dimensi</label><input type="text" class="form-control" id="masterDimensi" readonly placeholder="P × L × T"></div>
                         <div class="col-12 form-group"><label>Nama barang</label><input type="text" class="form-control" id="masterNamaBarang" readonly></div>
                         <div class="col-md-4 form-group"><label for="masterExpiredDate">Expired date</label><input type="date" class="form-control" name="expired_date" id="masterExpiredDate" required></div>
-                        <div class="col-md-4 form-group"><label for="masterNoLot">No. lot</label><input type="text" class="form-control" name="no_lot" id="masterNoLot" maxlength="100" required></div>
+                        <div class="col-md-4 form-group"><label for="masterNoLot">No. lot (opsional)</label><input type="text" class="form-control" name="no_lot" id="masterNoLot" maxlength="100" placeholder="Boleh dikosongkan"></div>
                         <div class="col-md-2 form-group"><label for="masterQtyPcs">Qty pcs</label><input type="number" class="form-control" name="qty_pcs" id="masterQtyPcs" min="0" step="1" value="0" required></div>
                         <div class="col-md-2 form-group"><label for="masterQtyBox">Qty box</label><input type="number" class="form-control" name="qty_box" id="masterQtyBox" min="0" step="1" value="0" required></div>
+                        <div class="col-12 form-group"><label for="masterQtyBuku">Total qty buku (pcs)</label><input type="number" class="form-control" id="masterQtyBuku" value="0" readonly aria-live="polite"></div>
                     </div>
                     <small class="text-muted">Qty buku dihitung otomatis: (Qty box × dimensi) + Qty pcs.</small>
                 </div>
@@ -656,7 +669,7 @@ window.addEventListener('load', function () {
             }
         },
         columns: [
-            {data: 'nama_barang'},
+            {data: 'nama_barang', render: function (value, type) { return type === 'display' ? escapeHtml(value) : value; }},
             {data: 'expired_date', render: function (value) { return formatExpiredDate(value); }},
             {data: 'qty', render: function (value) { return formatNumber(value); }},
             {data: 'qty_pcs', render: function (value) { return formatNumber(value); }},
@@ -669,7 +682,12 @@ window.addEventListener('load', function () {
             }},
             {data: null, orderable: false, searchable: false, className: 'text-center', render: function (value, type, row) {
                 if (type !== 'display') { return ''; }
-                return '<button type="button" class="btn btn-warning btn-sm mb-icon-btn btn-edit-master-opname" data-id="' + escapeHtml(row.id) + '" title="Edit Data Master Opname" data-toggle="tooltip"><i class="fas fa-pencil-alt"></i></button>';
+                var deleteButton = ' <button type="button" class="btn btn-danger btn-sm btn-delete-master-opname" data-id="' + escapeHtml(row.id) + '" title="Hapus Data Master Opname"><i class="fas fa-trash-alt"></i> Hapus</button>';
+                if (row.sync_status === 'manual_ready') {
+                    return '<a class="btn btn-info btn-sm" target="_blank" rel="noopener" href="<?= base_url('admin/stockopname/master_opname/print-qrcode/') ?>' + encodeURIComponent(row.id) + '" title="Cetak QR manual"><i class="fas fa-qrcode"></i> Cetak</a> ' +
+                        '<button type="button" class="btn btn-warning btn-sm btn-edit-master-opname" data-id="' + escapeHtml(row.id) + '" title="Edit master"><i class="fas fa-pencil-alt"></i></button>' + deleteButton;
+                }
+                return '<button type="button" class="btn btn-warning btn-sm mb-icon-btn btn-edit-master-opname" data-id="' + escapeHtml(row.id) + '" title="Edit Data Master Opname" data-toggle="tooltip"><i class="fas fa-pencil-alt"></i></button>' + deleteButton;
             }}
         ],
         rowCallback: function (row, data) {
@@ -757,6 +775,8 @@ window.addEventListener('load', function () {
 
     function renderSyncStatus(status, reason) {
         var labels = {
+            manual_ready: ['QR manual siap', 'ready'],
+            manual_invalid: ['QR manual perlu diperbarui', 'pending'],
             generated: ['QR siap', 'ready'],
             not_generated: ['QR belum dibuat', 'pending'],
             file_missing: ['File QR hilang', 'pending'],
@@ -794,6 +814,7 @@ window.addEventListener('load', function () {
             $('#qrPendingItem').text(formatNumber(res.pending || 0));
             $('#qrFailedItem').text(formatNumber(res.failed || 0));
             var qtyZeroTotal = res.qty_zero_total !== undefined ? res.qty_zero_total : <?= $qtyZeroCount ?>;
+            $('#mainQtyZeroTotal').text(formatNumber(qtyZeroTotal));
             $('#btnRetryFailedQr').prop('disabled', isQrRunning || parseInt(res.failed || 0, 10) <= 0);
             if (showToast) {
                 toast('success', 'Status QR Code diperbarui');
@@ -1229,8 +1250,19 @@ window.addEventListener('load', function () {
     var masterSearchTimer = null;
     var masterSearchRequest = null;
     var masterSearchItems = {};
+    var masterSelectedDimension = 0;
+
+    function updateMasterQtyBuku() {
+        var pcs = Math.max(0, parseInt($('#masterQtyPcs').val(), 10) || 0);
+        var box = Math.max(0, parseInt($('#masterQtyBox').val(), 10) || 0);
+        $('#masterQtyBuku').val(box * masterSelectedDimension + pcs);
+    }
+
+    $('#masterQtyPcs,#masterQtyBox').on('input', updateMasterQtyBuku);
 
     function resetMasterSourceSelection() {
+        masterSelectedDimension = 0;
+        updateMasterQtyBuku();
         $('#masterSourceId,#masterKodeBarang,#masterNamaBarang,#masterDimensi').val('');
         $('#masterSourceSelected').removeClass('alert-success').addClass('alert-light')
             .text('Pilih barang dari hasil pencarian untuk mengisi data dan dimensi.');
@@ -1294,6 +1326,8 @@ window.addEventListener('load', function () {
         var item = masterSearchItems[String($(this).data('id'))];
         if (!item) { return; }
         var dimension = (parseInt(item.p || 0, 10) * parseInt(item.l || 0, 10) * parseInt(item.t || 0, 10));
+        masterSelectedDimension = dimension;
+        updateMasterQtyBuku();
         $('#masterSourceId').val(item.id);
         $('#masterKodeBarang').val(item.kd_barang || item.kode_barang_system || '');
         $('#masterNamaBarang').val(item.nama_barang || '');
@@ -1310,6 +1344,7 @@ window.addEventListener('load', function () {
             return;
         }
         var $button = $('#btnSimpanMaster');
+        if ($button.prop('disabled')) { return; }
         var original = $button.html();
         $button.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i> Menyimpan');
         $.ajax({
@@ -1332,9 +1367,43 @@ window.addEventListener('load', function () {
     });
 
     $('#modalTambahMaster').on('hidden.bs.modal', function () {
+        window.clearTimeout(masterSearchTimer);
+        if (masterSearchRequest) { masterSearchRequest.abort(); }
+        masterSearchItems = {};
         $('#formTambahMaster')[0].reset();
         hideMasterSearchResults();
         resetMasterSourceSelection();
+    });
+
+    $('#modalTambahMaster').on('shown.bs.modal', function () {
+        $('#masterSourceSearch').trigger('focus');
+    });
+
+    $('#tableMasterBarang').on('click', '.btn-delete-master-opname', function (event) {
+        event.stopPropagation();
+        var $button = $(this);
+        if ($button.prop('disabled')) { return; }
+        var id = $button.data('id');
+        var row = table.rows().data().toArray().find(function (item) { return String(item.id) === String(id); });
+        if (!row) { return; }
+        if (!window.confirm('Hapus master opname "' + row.nama_barang + '" (kode: ' + row.kode_barang + ', expired: ' + row.expired_date + ', lot: ' + (row.no_lot || '-') + ')? Data yang sudah digunakan pada opname, request, pending, atau snapshot tidak dapat dihapus.')) { return; }
+        $button.prop('disabled', true);
+        $.ajax({
+            url: '<?= base_url('admin/stockopname/master_opname/delete-item') ?>',
+            type: 'POST',
+            dataType: 'json',
+            data: {id: id, action_token: masterActionToken},
+            success: function (res) {
+                if (!res.status) { toast('error', res.message || 'Gagal menghapus master opname'); return; }
+                delete selectedPrintIds[String(id)];
+                if (String(selectedId) === String(id)) { selectedId = null; }
+                table.ajax.reload(null, false);
+                loadSummary(false);
+                toast('success', res.message || 'Master opname berhasil dihapus');
+            },
+            error: function (xhr) { toast('error', ajaxMessage(xhr, 'Server gagal menghapus master opname')); },
+            complete: function () { $button.prop('disabled', false); }
+        });
     });
 
     $('#tableMasterBarang').on('click', '.btn-edit-master-opname', function () {
@@ -1429,3 +1498,5 @@ window.addEventListener('load', function () {
 });
 </script>
 <?php endif; ?>
+
+<?php if (!empty($can_use_manual_qr)) { $this->load->view('content/admin/stockopname_manual_qr_form'); } ?>

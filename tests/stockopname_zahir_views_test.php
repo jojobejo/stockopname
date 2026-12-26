@@ -46,6 +46,7 @@ try {
  checkView(strpos($form,'value="session_fixture"')!==false&&substr_count($form,'type="hidden" name="csrf_fixture"')===1&&strpos($form,'name="preview_token"')===false,'direct import keeps session/CSRF tokens without preview confirmation');
  checkView(strpos($form,'<img src=x')===false&&strpos($form,'&lt;img')!==false,'row error source data is escaped');
  checkView(strpos($form,'Belum ada data')===false&&strpos($form,'<pre>')===false,'compact form has no misleading empty status or technical dump');
+ checkView(strpos($form,'qty_lot,p,l,t,dimensi')!==false&&strpos($form,'Dimensi = P × L × T')!==false,'form explains imported dimensions and their product');
  $values['import_completed']=true;$form=$view->render($root.'stockopname_zahir_import.php',$values);
  checkView(strpos($form,'data-import-completed="1"')!==false,'completed response signals parent catalog refresh');
  $values['embedded']=false;$form=$view->render($root.'stockopname_zahir_import.php',$values);

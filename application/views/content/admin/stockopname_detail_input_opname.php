@@ -117,7 +117,7 @@
                                         <thead><tr><th>Expired Date</th><th>Qty Buku</th><th>Pending</th><th>Tim 1</th><th>Tim 2</th><th>Status</th><th>Pilih</th><th>Hapus</th></tr></thead>
                                         <tbody><?php foreach ($master_items as $row) :
                                             $book_qty = (int)($row['qty_buku'] ?? $row['qty'] ?? 0);
-                                            $pending_row = $pending_totals[$expired_key($row['expired_date'] ?? '', $row['no_lot'] ?? '-')] ?? ['qty' => 0];
+                                            $pending_row = $pending_totals[trim((string)($row['expired_date'] ?? ''))] ?? ['qty' => 0];
                                             $pending_qty = (int)($pending_row['qty'] ?? 0);
                                             $team_1_qty = (int)($row['qty_tim_1'] ?? 0);
                                             $team_2_qty = (int)($row['qty_tim_2'] ?? 0);

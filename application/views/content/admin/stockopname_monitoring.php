@@ -12,6 +12,8 @@
         return htmlspecialchars((string)$value, ENT_QUOTES, 'UTF-8');
     };
     $monitoring_summary = $monitoring_summary ?? [];
+    $hasilSuperadmin = strtolower(trim((string)$this->session->userdata('username'))) === 'superadmin'
+        || strtoupper(trim((string)$this->session->userdata('jobdesk'))) === 'SUPERADMIN';
     $activity_logs = $activity_logs ?? [];
     $team1 = $monitoring_summary['team_1'] ?? [];
     $team2 = $monitoring_summary['team_2'] ?? [];
@@ -60,6 +62,9 @@
                             <a href="<?= base_url('admin/stockopname/monitoring/export-excel/opname-input') ?>" class="btn btn-success btn-sm">
                                 <i class="fas fa-file-excel"></i> Data Opname
                             </a>
+                            <?php if ($hasilSuperadmin): ?>
+                            <button type="button" id="btnSimpanHasilOpname" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Simpan Hasil Stock Opname</button>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -68,7 +73,7 @@
 
         <section class="content">
             <?php if (!empty($pending_summary['unmatched_count'])): ?>
-            <div class="alert alert-warning mx-3"><?= (int)$pending_summary['unmatched_count'] ?> baris pending belum cocok kode barang, lot, dan expired. Lengkapi pemetaan di Barang Pending agar masuk stok pembanding.</div>
+            <div class="alert alert-warning mx-3"><?= (int)$pending_summary['unmatched_count'] ?> baris pending belum cocok nama barang dan expired date. Lengkapi pemetaan di Barang Pending agar masuk stok pembanding.</div>
             <?php endif; ?>
             <div class="container-fluid">
                 <style>
@@ -122,6 +127,11 @@
                     @media(max-width:992px){.om-result-grid{grid-template-columns:1fr}}
                     @media(max-width:768px){.content-header h1{font-size:22px}.om-filter{grid-template-columns:1fr}.om-panel-header,.om-result-head{align-items:flex-start;flex-direction:column}.om-stat-value,.om-result-value{font-size:25px}}
                 </style>
+
+                <?php if ($hasilSuperadmin): ?>
+                <?php $this->load->view('content/admin/stockopname_hasil_panel.php'); ?>
+                <h2 class="h5 mb-3">Monitoring Input Aktif (Data Berjalan)</h2>
+                <?php endif; ?>
 
                 <div class="row">
                     <div class="col-xl-6 col-lg-12">

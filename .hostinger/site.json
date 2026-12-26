@@ -1,0 +1,6 @@
+{
+  "domain": "stockopname.karismaerp.com",
+  "type": "php",
+  "document_root": "/domains/karismaerp.com/public_html/stockopname",
+  "application_directory": "/domains/karismaerp.com/public_html/stockopname/application"
+}

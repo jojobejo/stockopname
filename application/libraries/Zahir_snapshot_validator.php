@@ -16,14 +16,13 @@ class Zahir_snapshot_validator
         try {
             fwrite($h, $bytes); rewind($h);
             $header = fgetcsv($h);
-            $full = ['kode_barang','nama_barang','expired_date','qty_lot','p','l','t'];
+            $full = ['kode_barang','nama_barang','expired_date','qty_lot','p','l','t','dimensi'];
             $core = array_slice($full, 0, 4);
-            if ($header !== $full && $header !== $core) throw new RuntimeException('Header CSV harus kode_barang,nama_barang,expired_date,qty_lot dengan opsional p,l,t.');
+            if ($header !== $full && $header !== array_slice($full, 0, 7) && $header !== $core) throw new RuntimeException('Header CSV harus kode_barang,nama_barang,expired_date,qty_lot dengan opsional p,l,t,dimensi.');
             $rows = [];
             while (($r = fgetcsv($h)) !== false) {
                 if (count($r) !== count($header)) throw new RuntimeException('Jumlah kolom salah pada baris CSV '.(count($rows)+2));
-                // Deliberately discard dimensions, including invalid values.
-                $rows[] = array_combine($core, array_slice($r, 0, 4));
+                $rows[] = array_combine($header, $r);
                 if (count($rows) > self::MAX_ROWS) throw new RuntimeException('Maksimum 10000 baris.');
             }
         } finally { fclose($h); }
@@ -46,7 +45,7 @@ class Zahir_snapshot_validator
         $d['input_format'] = 'csv-v1';
         $d['row_count'] = count($d['rows']);
         $d['exported_at'] = null; // Upload time must never masquerade as source time.
-        $errors=[]; $valid=[]; $seen=[]; $names=[]; $duplicates=0;
+        $errors=[]; $valid=[]; $seen=[]; $names=[]; $dimensionsByCode=[]; $duplicates=0;
         foreach ($d['rows'] as $i=>$r) {
             $e=[];
             if (!is_array($r)) { $errors[]=['row'=>$i+1,'errors'=>['Row wajib objek.']]; continue; }
@@ -64,10 +63,46 @@ class Zahir_snapshot_validator
             $ck=strtoupper(trim($code)); $normalized=$this->name($name);
             if (isset($names[$ck]) && $names[$ck]!==$normalized) $e[]='Konflik nama antar expired untuk kode yang sama.';
             $names[$ck]=$normalized;
+            $dimensions=['p'=>null,'l'=>null,'t'=>null,'dimensi'=>null];
+            try {
+                $dimensions=$this->dimensions($r);
+                if ($dimensions['p'] !== null) {
+                    if (isset($dimensionsByCode[$ck]) && $dimensionsByCode[$ck] !== $dimensions) $e[]='Konflik P/L/T/dimensi antar expired untuk kode yang sama.';
+                    $dimensionsByCode[$ck]=$dimensions;
+                }
+            } catch (RuntimeException $exception) { $e[]=$exception->getMessage(); }
             if ($e) $errors[]=['row'=>$i+1,'errors'=>$e];
-            else $valid[]=['kode_barang'=>$code,'nama_barang'=>$name,'nama_normalized'=>$normalized,'expired_date'=>$date,'qty_lot'=>$qty];
+            else $valid[]=array_merge(['kode_barang'=>$code,'nama_barang'=>$name,'nama_normalized'=>$normalized,'expired_date'=>$date,'qty_lot'=>$qty],$dimensions);
         }
         return ['document'=>$d,'rows'=>$valid,'errors'=>$errors,'duplicates'=>$duplicates,'source_count'=>count($d['rows']),'valid_count'=>count($valid),'exported_epoch'=>null];
+    }
+
+    private function dimensions(array $row)
+    {
+        $values=[];
+        foreach (['p','l','t','dimensi'] as $key) {
+            $raw=$row[$key]??'';
+            if (!is_string($raw) && !is_int($raw)) throw new RuntimeException(strtoupper($key).' harus bilangan bulat 0–2147483647.');
+            $raw=trim((string)$raw);
+            if ($raw==='') { $values[$key]=null; continue; }
+            if (!preg_match('/^[0-9]+$/D',$raw) || (float)$raw>2147483647) throw new RuntimeException(strtoupper($key).' harus bilangan bulat 0–2147483647.');
+            $values[$key]=(int)$raw;
+        }
+        $supplied=0;
+        foreach (['p','l','t'] as $key) if ($values[$key]!==null) $supplied++;
+        if ($supplied===0 && $values['dimensi']===null) return $values;
+        if ($supplied!==3) throw new RuntimeException('Isi P, L, dan T lengkap untuk mengimpor dimensi; atau kosongkan keempatnya untuk mempertahankan ukuran lama.');
+        $product=0;
+        if ($values['p']>0 && $values['l']>0 && $values['t']>0) {
+            $product=1;
+            foreach (['p','l','t'] as $key) {
+                if ($product>intdiv(2147483647,$values[$key])) throw new RuntimeException('Hasil P × L × T melebihi batas 2147483647.');
+                $product*=$values[$key];
+            }
+        }
+        if ($values['dimensi']!==null && $values['dimensi']!==$product) throw new RuntimeException('Dimensi harus sama dengan P × L × T.');
+        $values['dimensi']=$product;
+        return $values;
     }
     public function name($s) { return trim(preg_replace('/\s+/u',' ',str_replace('*','',$s))); }
 }

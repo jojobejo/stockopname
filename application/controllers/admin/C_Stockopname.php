@@ -30,6 +30,19 @@ class C_Stockopname extends CI_Controller
         return $this->is_admin_stockopname() || $this->is_admin_stockopname_logistik() || $jobdesk === 'STOCKOPNAME';
     }
 
+    private function can_use_manual_qr()
+    {
+        return $this->is_superadmin() || $this->is_stockopname();
+    }
+
+    private function require_manual_qr_access()
+    {
+        if (!$this->can_use_manual_qr()) {
+            show_error('Anda tidak memiliki akses ke QR Manual Stockopname.', 403, 'Akses Ditolak');
+            exit;
+        }
+    }
+
     private function require_superadmin_master_opname()
     {
         if (!$this->is_superadmin() && !$this->is_admin_stockopname()) {
@@ -80,6 +93,16 @@ class C_Stockopname extends CI_Controller
             'ajax_manual_expired',
             'ajax_manual_save',
             'ajax_request_save',
+            'master_barang',
+            'ajax_create_manual_qr',
+            'print_qrcode',
+            'master_barang_qty_zero',
+            'ajax_master_barang_qty_zero_list',
+            'ajax_create_qty_zero_item',
+            'ajax_delete_qty_zero_item',
+            'ajax_generate_qrcode_qty_zero',
+            'print_qrcode_qty_zero',
+            'print_qty_zero_selected',
         ];
         $isStockopnameInputer = $jobdesk === 'STOCKOPNAME' && in_array($method, $inputMethods, true);
         $supervisorMethods = [
@@ -790,7 +813,8 @@ class C_Stockopname extends CI_Controller
         $data['compare'] = $this->stockopname->monitoring_compare_all_detail($itemKey);
         $data['master_items'] = $this->stockopname->lot_compare_by_kode_barang($itemKey);
         $data['master_item_options'] = $this->stockopname->master_item_options_by_kode_barang($itemKey);
-        $data['pending_totals'] = $this->stockopname->pending_totals_by_kode_barang($itemKey);
+        $pendingName = $data['compare']['nama_barang'] ?? ($data['master_items'][0]['nama_barang'] ?? $itemKey);
+        $data['pending_totals'] = $this->stockopname->pending_totals_by_name($pendingName);
         $data['input_rows'] = $this->stockopname->input_opname_by_kode_barang($itemKey);
         $data['recycle_rows'] = $this->stockopname->recycle_input_by_kode_barang($itemKey);
         $data['request_rows'] = $this->stockopname->request_item_by_kode_barang($itemKey);
@@ -1076,6 +1100,7 @@ class C_Stockopname extends CI_Controller
         }
 
         $data['page_title'] = 'KARISMA ERP - Input Stockopname';
+        $data['can_use_manual_qr'] = $this->can_use_manual_qr();
         $wilayah = $this->stockopname->wilayah_by_id($this->session->userdata('wilayah'));
         $data['nama_wilayah'] = $wilayah['nama_wilayah'] ?? '-';
         $this->stockopname->ensure_master_code_columns();
@@ -1321,6 +1346,16 @@ class C_Stockopname extends CI_Controller
 
     private function scan_catalog_qrcode($value)
     {
+        if (strpos($value, 'QZ|') === 0) {
+            $row = $this->stockopname->qty_zero_qr_item($value);
+            return $row ? ['status' => true, 'item' => array_merge($row, ['qty_zero_master' => true, 'scan_code' => $value])]
+                : ['status' => false, 'message' => 'QR Qty 0 tidak tersedia atau identitas barang telah berubah.'];
+        }
+        if (strpos($value, 'MQ|') === 0) {
+            $row = $this->stockopname->manual_qr_item($value);
+            return $row ? ['status' => true, 'item' => array_merge($row, ['manual_qr_master' => true, 'scan_code' => $value])]
+                : ['status' => false, 'message' => 'QR manual tidak tersedia atau identitas barang telah berubah.'];
+        }
         if (!preg_match('/^MB\|([1-9][0-9]*)\|(\d{4}-\d{2}-\d{2})$/', $value, $matches)
             || !$this->valid_date($matches[2])) {
             return ['status' => false, 'message' => 'QR barang lama atau format QR tidak valid. Generate QR baru dari Data Master Barang.'];
@@ -1660,6 +1695,14 @@ class C_Stockopname extends CI_Controller
 
     public function master_barang()
     {
+        if ($this->session_jobdesk_code() === 'STOCKOPNAME' && !$this->is_superadmin() && !$this->is_admin_stockopname()) {
+            $this->require_manual_qr_access();
+            $data = ['page_title' => 'KARISMA ERP - QR Manual Stockopname', 'master_action_token' => $this->master_action_token()];
+            $this->load->view('partial/main/header.php', $data);
+            $this->load->view('content/admin/stockopname_manual_qr_page', $data);
+            $this->load->view('partial/main/footer.php');
+            return;
+        }
         $isSuperadmin = $this->is_superadmin();
         $isAdminStockopname = $this->is_admin_stockopname();
         $isAdminLogistik = $this->is_admin_stockopname_logistik();
@@ -1722,6 +1765,7 @@ class C_Stockopname extends CI_Controller
         }
 
         $this->load->view('partial/main/header.php', $data);
+        $data['can_use_manual_qr'] = $this->can_use_manual_qr();
         $this->load->view('content/admin/stockopname_master_barang.php', $data);
         $this->load->view('partial/main/footer.php');
     }
@@ -1748,7 +1792,7 @@ class C_Stockopname extends CI_Controller
             || !$this->stockopname->wilayah_by_id((int)$this->session->userdata('wilayah'))) {
             return 'Tim opname (1 atau 2) dan wilayah akun harus terdaftar sebelum input.';
         }
-        $barang = (!empty($row['qty_zero_master']) || !empty($row['manual_combined_master'])) ? $row : $this->stockopname->catalog_item(0, $row['kode_barang']);
+        $barang = (!empty($row['qty_zero_master']) || !empty($row['manual_combined_master']) || !empty($row['manual_qr_master'])) ? $row : $this->stockopname->catalog_item(0, $row['kode_barang']);
         if (!$barang) { return 'Barang tidak tersedia pada master barang.'; }
         if ($qtyBox > 0 && (int)$barang['dimensi'] <= 0) {
             return 'P, L, dan T master barang harus valid sebelum input box.';
@@ -1778,6 +1822,16 @@ class C_Stockopname extends CI_Controller
 
     private function catalog_qrcode_for_master_row($row)
     {
+        if (strpos((string)($row['qrcode_value'] ?? ''), 'QZ|') === 0) {
+            $valid = $this->stockopname->qty_zero_qr_item($row['qrcode_value']);
+            return $valid ? ['value' => $row['qrcode_value'], 'asset' => $this->asset_payload($row['qrcode_file'] ?? '')]
+                : ['value' => '', 'asset' => $this->asset_payload('')];
+        }
+        if (strpos((string)($row['qrcode_value'] ?? ''), 'MQ|') === 0) {
+            $valid = $this->stockopname->manual_qr_item($row['qrcode_value']);
+            return $valid ? ['value' => $row['qrcode_value'], 'asset' => $this->asset_payload($row['qrcode_file'] ?? '')]
+                : ['value' => '', 'asset' => $this->asset_payload('')];
+        }
         $catalog = $this->stockopname->catalog_item(0, '', (string)($row['nama_barang'] ?? ''));
         if (!$catalog) {
             $catalog = $this->stockopname->catalog_item(0, (string)($row['kode_barang'] ?? ''));
@@ -1993,7 +2047,7 @@ class C_Stockopname extends CI_Controller
                     $report=$this->zahir_snapshot->commitSnapshot($v,$checksum,$stage['fingerprint'],$actor);
                     $importCompleted=true;
                     unlink($stage['path']); $this->session->unset_userdata('zahir_snapshot_stage');
-                    $message=$report['idempotent']?'CSV identik sudah aktif; tidak ada penambahan.':'CSV berhasil diaktifkan. Hasil opname dan ukuran master existing tidak diubah.';
+                    $message=$report['idempotent']?'CSV identik sudah aktif; tidak ada penambahan.':'CSV berhasil diaktifkan. Nama dan ukuran master diperbarui sesuai kolom yang diisi; hasil opname tetap.';
                 } else {
                     $previous=$this->session->userdata('zahir_snapshot_stage');
                     if($previous && is_file($previous['path'])) unlink($previous['path']);
@@ -2199,6 +2253,16 @@ class C_Stockopname extends CI_Controller
             return $this->json(false, 'Akses ditolak. Penghapusan data ini hanya dapat dilakukan oleh Superadmin.');
         }
         $this->json(true, 'Jumlah data ditemukan.', ['count' => $this->stockopname->master_delete_count($scope)]);
+    }
+
+    public function ajax_delete_master_barang_item()
+    {
+        $this->require_superadmin_master_opname();
+        if (!$this->master_action_allowed()) { return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $id = $this->input->post('id', true);
+        if (!ctype_digit((string)$id) || (int)$id <= 0) { return $this->json(false, 'ID master opname tidak valid.'); }
+        $result = $this->stockopname->delete_master_barang_item((int)$id);
+        $this->json($result['status'], $result['message'], $result['data'] ?? []);
     }
 
     public function ajax_master_delete()
@@ -2507,15 +2571,17 @@ class C_Stockopname extends CI_Controller
     public function ajax_barang_pending_list()
     {
         $keyword = trim((string)$this->input->get('keyword', true));
+        $status = (string)$this->input->get('status', true);
+        if (!in_array($status, ['matched', 'unmatched'], true)) { $status = ''; }
         $perPage = 10;
         $page = (int)$this->input->get('page', true);
         $page = $page > 0 ? $page : 1;
-        $totalRows = $this->stockopname->pending_count($keyword);
+        $totalRows = $this->stockopname->pending_count($keyword, $status);
         $totalPages = max(1, (int)ceil($totalRows / $perPage));
         $page = min($page, $totalPages);
 
         $this->json(true, 'Data barang pending berhasil dimuat.', [
-            'rows' => $this->stockopname->pending_rows($keyword, $perPage, ($page - 1) * $perPage),
+            'rows' => $this->stockopname->pending_rows($keyword, $perPage, ($page - 1) * $perPage, $status),
             'summary' => $this->stockopname->pending_summary(),
             'pagination' => [
                 'page' => $page,
@@ -2551,7 +2617,7 @@ class C_Stockopname extends CI_Controller
 
         $required = [
             'kd_do' => 'Kode faktur',
-            'kode_barang' => 'Kode barang',
+            'nama_barang' => 'Nama barang',
             'expired_date' => 'Expired date',
         ];
         foreach ($required as $field => $label) {
@@ -2559,44 +2625,35 @@ class C_Stockopname extends CI_Controller
                 return $this->json(false, $label . ' wajib diisi.');
             }
         }
+        foreach (['kd_do' => 100, 'kode_barang' => 50, 'no_lot' => 100, 'nama_barang' => 20000] as $field => $maxLength) {
+            if (mb_strlen(trim((string)($input[$field] ?? '')), 'UTF-8') > $maxLength) {
+                return $this->json(false, $field . ' maksimal ' . $maxLength . ' karakter.');
+            }
+        }
         if (!$this->valid_date(trim((string)$input['expired_date']))) {
             return $this->json(false, 'Expired date wajib memakai format tanggal yang valid.');
         }
 
-        foreach (['qty_pcs' => 'Qty pcs', 'qty_box' => 'Qty box'] as $field => $label) {
-            $value = trim((string)($input[$field] ?? ''));
-            if ($value === '' || !ctype_digit($value)) {
-                return $this->json(false, $label . ' harus berupa bilangan bulat 0 atau lebih.');
-            }
+        $qtyValue = trim((string)($input['qty'] ?? ''));
+        if (!ctype_digit($qtyValue) || (float)$qtyValue > 2147483647 || (int)$qtyValue <= 0) {
+            return $this->json(false, 'Qty harus bilangan bulat positif maksimal 2147483647.');
         }
+        $qty = (int)$qtyValue;
 
-        $masterOption = $this->stockopname->pending_master_option($input['kode_barang'], $input['expired_date'], $input['no_lot'] ?? '-');
+        $masterOption = $this->stockopname->pending_master_option($input['nama_barang'], $input['expired_date']);
         if (!$masterOption) {
-            return $this->json(false, 'Kode barang dan expired date wajib dipilih dari data master opname.');
-        }
-
-        $dimensi = (int)($masterOption['dimensi'] ?? 0);
-        $qtyPcs = (int)$input['qty_pcs'];
-        $qtyBox = (int)$input['qty_box'];
-        if ($qtyBox > 0 && $dimensi <= 0) {
-            return $this->json(false, 'Dimensi master opname belum tersedia sehingga qty box tidak bisa dihitung.');
-        }
-        $qty = ($qtyBox * max(0, $dimensi)) + $qtyPcs;
-        if ($qty <= 0 && $qtyPcs + $qtyBox <= 0) {
-            return $this->json(false, 'Isi minimal salah satu nilai qty pcs atau qty box.');
+            return $this->json(false, 'Nama barang dan expired date wajib dipilih dari data master opname.');
         }
 
         $actor = $this->session->userdata('nama') ?: $this->session->userdata('username') ?: 'system';
         $saved = $this->stockopname->save_pending([
             'id' => $id === '' ? 0 : (int)$id,
             'kd_do' => trim((string)$input['kd_do']),
-            'kode_barang' => trim((string)$masterOption['kode_barang']),
-            'nama_barang' => trim((string)$masterOption['nama_barang']),
+            'kode_barang' => trim((string)($input['kode_barang'] ?? '')),
+            'nama_barang' => trim((string)$input['nama_barang']),
             'expired_date' => trim((string)$masterOption['expired_date']),
-            'no_lot' => trim((string)($masterOption['no_lot'] ?? '-')),
+            'no_lot' => trim((string)($input['no_lot'] ?? '-')),
             'qty' => $qty,
-            'qty_pcs' => $qtyPcs,
-            'qty_box' => $qtyBox,
         ], $actor);
 
         if (empty($saved['status'])) {
@@ -2604,6 +2661,15 @@ class C_Stockopname extends CI_Controller
         }
 
         $this->json(true, $saved['message'], $saved['data'] ?? []);
+    }
+
+    public function ajax_delete_all_barang_pending()
+    {
+        if (strtoupper($this->input->method(true)) !== 'POST') { return $this->json(false, 'Gunakan POST untuk menghapus data pending.'); }
+        if ($this->input->post('confirmation', true) !== 'HAPUS SEMUA') { return $this->json(false, 'Konfirmasi hapus semua tidak valid.'); }
+        $actor = (string)$this->session->userdata('username');
+        $result = $this->stockopname->delete_all_pending($actor);
+        return $this->json(!empty($result['status']), $result['message'], $result['data'] ?? []);
     }
 
     public function ajax_delete_barang_pending()
@@ -2615,6 +2681,41 @@ class C_Stockopname extends CI_Controller
 
         $deleted = $this->stockopname->delete_pending((int)$id);
         $this->json(!empty($deleted['status']), $deleted['message'] ?? 'Barang pending diproses.', $deleted['data'] ?? []);
+    }
+
+    public function barang_pending_template()
+    {
+        $this->load->library('Stockopname_pending_excel');
+        $this->load->library('Stockopname_qty_zero_excel');
+        $path = $this->stockopname_qty_zero_excel->create($this->stockopname_pending_excel->headers, [], 'Pending Opname', true);
+        while (ob_get_level()) { ob_end_clean(); }
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="template-pending-opname.xlsx"');
+        header('Content-Length: ' . filesize($path));
+        try { readfile($path); } finally { unlink($path); }
+        exit;
+    }
+
+    public function barang_pending_import()
+    {
+        if (strtoupper($this->input->method(true)) !== 'POST') { return $this->json(false, 'Gunakan POST untuk impor Excel.'); }
+        $file = $_FILES['file'] ?? null;
+        if (!$file || (int)$file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+            return $this->json(false, 'Unggah file Excel yang valid. Maksimal ukuran file 5 MB (sesuai batas server).');
+        }
+        if (strtolower(pathinfo($file['name'], PATHINFO_EXTENSION)) !== 'xlsx' || (int)$file['size'] > 5 * 1024 * 1024) {
+            return $this->json(false, 'Gunakan file .xlsx maksimal 5 MB.');
+        }
+        $this->load->library('Stockopname_pending_excel');
+        try { $rows = $this->stockopname_pending_excel->parse($file['tmp_name']); }
+        catch (InvalidArgumentException $e) { return $this->json(false, $e->getMessage()); }
+        catch (Throwable $e) {
+            log_message('error', 'Read pending Excel: ' . $e->getMessage());
+            return $this->json(false, 'File Excel gagal dibaca. Gunakan template yang disediakan.');
+        }
+        $actor = $this->session->userdata('nama') ?: $this->session->userdata('username') ?: 'system';
+        $result = $this->stockopname->import_pending($rows, $actor);
+        return $this->json(!empty($result['status']), $result['message'], $result['data'] ?? []);
     }
 
     public function barang_pending_export_csv()
@@ -2650,7 +2751,7 @@ class C_Stockopname extends CI_Controller
 
     public function master_barang_qty_zero()
     {
-        $this->require_superadmin_master_opname();
+        $this->require_manual_qr_access();
         $data['page_title'] = 'KARISMA ERP - Master Opname Qty 0';
         $data['page_heading'] = 'Master Opname Qty 0';
         $data['table_title'] = 'Data Master Opname Qty 0';
@@ -2668,7 +2769,7 @@ class C_Stockopname extends CI_Controller
         $this->stockopname->ensure_qrcode_columns();
 
         $this->load->view('partial/main/header.php', $data);
-        $this->load->view('content/admin/stockopname_master_barang.php', $data);
+        $this->load->view('content/admin/stockopname_qty_zero_qr', $data);
         $this->load->view('partial/main/footer.php');
     }
 
@@ -2693,7 +2794,75 @@ class C_Stockopname extends CI_Controller
 
     public function ajax_master_barang_qty_zero_list()
     {
-        $this->master_barang_list_response('zero');
+        $this->require_manual_qr_access();
+        $ready = $this->stockopname->ensure_qrcode_columns();
+        if (empty($ready['success'])) { return $this->json(false, $ready['message'] ?? 'Struktur QR belum siap.'); }
+        $data = $this->stockopname->qty_zero_master_page(trim((string)$this->input->get('q', true)), (int)$this->input->get('page', true));
+        foreach ($data['rows'] as &$row) {
+            $qr = $this->qty_zero_row_qr($row);
+            $row['qr_ready'] = !empty($qr['asset']['exists']);
+            $row['qr_url'] = $row['qr_ready'] ? $qr['asset']['url'] : '';
+        }
+        unset($row);
+        return $this->json(true, 'Daftar barang Qty 0 berhasil dimuat.', $data);
+    }
+
+    public function ajax_create_qty_zero_item()
+    {
+        $this->require_manual_qr_access();
+        if (!$this->master_action_allowed()) { return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $input = $this->post();
+        $data = [];
+        foreach (['kode_barang'=>50, 'nama_barang'=>255, 'no_lot'=>100] as $field => $max) {
+            if (isset($input[$field]) && !is_scalar($input[$field])) { return $this->json(false, 'Format isian barang tidak valid.'); }
+            $data[$field] = trim((string)($input[$field] ?? ''));
+            if (mb_strlen($data[$field]) > $max || preg_match('/[\x00-\x1F\x7F|]/u', $data[$field])) {
+                return $this->json(false, $field . ' maksimal ' . $max . ' karakter tanpa karakter kontrol atau |.');
+            }
+        }
+        $date = $input['expired_date'] ?? '';
+        $dimensi = $input['dimensi'] ?? '0';
+        if (!is_scalar($date) || !is_scalar($dimensi)) { return $this->json(false, 'Tanggal atau dimensi tidak valid.'); }
+        $data['expired_date'] = trim((string)$date);
+        $dimensi = trim((string)$dimensi);
+        if ($data['kode_barang'] === '' || $data['nama_barang'] === '' || !$this->valid_date($data['expired_date'])
+            || $data['expired_date'] < '1000-01-01') {
+            return $this->json(false, 'Kode barang, nama barang, dan expired date yang valid wajib diisi.');
+        }
+        if ($dimensi === '') { $dimensi = '0'; }
+        if (!ctype_digit($dimensi) || (float)$dimensi > 2147483647) { return $this->json(false, 'Dimensi harus bilangan bulat 0 sampai 2147483647.'); }
+        foreach (['qty','qty_box','qty_pcs'] as $field) {
+            if (isset($input[$field]) && (!is_scalar($input[$field]) || !preg_match('/^0+$/', (string)$input[$field]))) {
+                return $this->json(false, 'Data ini khusus stok buku Qty 0.');
+            }
+        }
+        $data['dimensi'] = (int)$dimensi;
+        $data['no_lot'] = $data['no_lot'] === '' ? '0' : $data['no_lot'];
+        $ready = $this->stockopname->ensure_qrcode_columns();
+        if (empty($ready['success'])) { return $this->json(false, $ready['message'] ?? 'Struktur master belum siap.'); }
+        $result = $this->stockopname->create_qty_zero_master($data);
+        if (!empty($result['status'])) { log_message('info', 'Qty 0 created id=' . $result['data']['id'] . ' actor=' . (string)$this->session->userdata('username')); }
+        return $this->json(!empty($result['status']), $result['message'], $result['data'] ?? []);
+    }
+
+    public function ajax_delete_qty_zero_item()
+    {
+        $this->require_manual_qr_access();
+        if (!$this->master_action_allowed()) { return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $id = $this->input->post('id', true);
+        if (!is_scalar($id) || !ctype_digit((string)$id) || (float)$id <= 0 || (float)$id > 2147483647) {
+            return $this->json(false, 'ID barang tidak valid.');
+        }
+        $result = $this->stockopname->delete_qty_zero_master((int)$id);
+        if (!empty($result['status'])) { log_message('info', 'Qty 0 deleted id=' . (int)$id . ' actor=' . (string)$this->session->userdata('username')); }
+        return $this->json(!empty($result['status']), $result['message'], $result['data'] ?? []);
+    }
+
+    private function qty_zero_row_qr($row)
+    {
+        $value = (string)($row['qrcode_value'] ?? '');
+        $valid = strpos($value, 'MQ|') === 0 ? $this->stockopname->manual_qr_item($value) : $this->stockopname->qty_zero_qr_item($value);
+        return ['value' => $valid ? $value : '', 'asset' => $this->asset_payload($valid ? ($row['qrcode_file'] ?? '') : '')];
     }
 
     public function export_master_opname_excel()
@@ -2709,6 +2878,8 @@ class C_Stockopname extends CI_Controller
     private function master_opname_qrcode_status_label($status)
     {
         $labels = [
+            'manual_ready' => 'QR Manual Siap',
+            'manual_invalid' => 'QR Manual Perlu Diperbarui',
             'generated' => 'QR Siap (Sesuai)',
             'not_generated' => 'QR Belum Dibuat (Sesuai)',
             'file_missing' => 'File QR Hilang (Sesuai)',
@@ -2724,6 +2895,7 @@ class C_Stockopname extends CI_Controller
 
     private function master_opname_conformity_label($status)
     {
+        if (in_array($status, ['manual_ready', 'manual_invalid'], true)) { return 'Master input manual'; }
         if (in_array($status, ['generated', 'not_generated', 'file_missing'], true)) {
             return 'Sesuai';
         }
@@ -3028,10 +3200,6 @@ class C_Stockopname extends CI_Controller
         if (!$this->valid_date($expiredDate)) {
             return $this->json(false, 'Expired date wajib diisi dengan format tanggal yang valid.');
         }
-        if ($noLot === '') {
-            return $this->json(false, 'No. lot wajib diisi.');
-        }
-
         $qtyPcs = $input['qty_pcs'] ?? '';
         $qtyBox = $input['qty_box'] ?? '';
         foreach (['qty_pcs' => $qtyPcs, 'qty_box' => $qtyBox] as $field => $value) {
@@ -3055,6 +3223,34 @@ class C_Stockopname extends CI_Controller
         }
 
         $this->json(true, $saved['message'], $saved['data']);
+    }
+
+    public function ajax_create_manual_qr()
+    {
+        $this->require_manual_qr_access();
+        if (!$this->master_action_allowed()) { return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $input = $this->post();
+        $kode = trim((string)($input['kode_barang'] ?? ''));
+        $nama = trim((string)($input['nama_barang'] ?? ''));
+        $expired = trim((string)($input['expired_date'] ?? ''));
+        if ($kode === '' || mb_strlen($kode) > 50 || $nama === '' || mb_strlen($nama) > 255
+            || preg_match('/[\x00-\x1F\x7F|]/u', $kode . $nama) || !$this->valid_date($expired)) {
+            return $this->json(false, 'Isi kode barang (maks. 50 karakter), nama barang (maks. 255 karakter), dan expired date yang valid. Karakter kontrol dan | tidak diizinkan.');
+        }
+        $ready = $this->stockopname->ensure_qrcode_columns();
+        if (empty($ready['success'])) { return $this->json(false, $ready['message'] ?? 'Struktur QR belum siap.'); }
+        try {
+            $saved = $this->stockopname->create_manual_qr_master($kode, $nama, $expired, function ($value, $path) {
+                return $this->karisma_code_generator->qrcode($value, FCPATH . $path) && is_file(FCPATH . $path);
+            });
+        } catch (Throwable $e) {
+            log_message('error', 'Manual QR: ' . $e->getMessage());
+            return $this->json(false, 'Gagal menyimpan QR manual. Silakan coba kembali.');
+        }
+        if (empty($saved['status'])) { return $this->json(false, $saved['message']); }
+        $data = $saved['data'];
+        $data['qr_url'] = base_url($data['qrcode_file']);
+        $this->json(true, $saved['message'], $data);
     }
 
     private function ensure_qrcode_ready()
@@ -3211,7 +3407,20 @@ class C_Stockopname extends CI_Controller
 
     public function ajax_generate_qrcode_qty_zero()
     {
-        $this->generate_asset('qrcode', 'zero');
+        $this->require_manual_qr_access();
+        if (!$this->master_action_allowed()) { return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $id = (string)$this->input->post('id', true);
+        if (!ctype_digit($id) || (int)$id <= 0) { return $this->json(false, 'ID barang tidak valid.'); }
+        $ready = $this->stockopname->ensure_qrcode_columns();
+        if (empty($ready['success'])) { return $this->json(false, $ready['message'] ?? 'Struktur QR belum siap.'); }
+        $result = $this->stockopname->generate_qty_zero_master_qr((int)$id, function ($value, $path) {
+            return $this->karisma_code_generator->qrcode($value, FCPATH . $path) && is_file(FCPATH . $path);
+        });
+        if (empty($result['status'])) { return $this->json(false, $result['message']); }
+        $row = $result['data'];
+        $row['qr_ready'] = true;
+        $row['qr_url'] = base_url($row['qrcode_file']);
+        return $this->json(true, $result['message'], $row);
     }
 
     public function ajax_generate_all_qrcode()
@@ -3378,14 +3587,58 @@ class C_Stockopname extends CI_Controller
 
     public function print_qrcode($id = null)
     {
-        $this->require_superadmin_master_opname();
+        $this->require_manual_qr_access();
+        if (!$this->is_superadmin() && !$this->is_admin_stockopname()) {
+            $row = ctype_digit((string)$id) ? $this->stockopname->get_master_barang_by_id((int)$id) : null;
+            if (!$row || !$this->stockopname->manual_qr_item((string)($row['qrcode_value'] ?? ''))) {
+                show_error('Akun ini hanya dapat mencetak QR manual.', 403, 'Akses Ditolak');
+                return;
+            }
+        }
         $this->print_qrcode_response($id, 'positive');
     }
 
     public function print_qrcode_qty_zero($id = null)
     {
-        $this->require_superadmin_master_opname();
-        $this->print_qrcode_response($id, 'zero');
+        $this->require_manual_qr_access();
+        if (!ctype_digit((string)$id) || (int)$id <= 0) { show_error('ID barang tidak valid.', 400); return; }
+        $this->qty_zero_print_response([(int)$id], 'cards');
+    }
+
+    public function print_qty_zero_selected()
+    {
+        $this->require_manual_qr_access();
+        if (!$this->master_action_allowed()) { show_error('Request atau token keamanan tidak valid.', 403); return; }
+        $ids = json_decode((string)$this->input->post('selected_ids', false), true);
+        if (!is_array($ids) || !$ids || count($ids) > 200) { show_error('Pilih 1 sampai 200 barang untuk dicetak.', 400); return; }
+        foreach ($ids as $id) {
+            if (!is_scalar($id) || !ctype_digit((string)$id) || (float)$id <= 0 || (float)$id > 2147483647) {
+                show_error('Daftar ID barang tidak valid.', 400); return;
+            }
+        }
+        $mode = (string)$this->input->post('print_mode', true);
+        if (!in_array($mode, ['cards', 'list'], true)) { show_error('Mode cetak tidak valid.', 400); return; }
+        $this->qty_zero_print_response(array_values(array_unique(array_map('intval', $ids))), $mode);
+    }
+
+    private function qty_zero_print_response(array $ids, $mode)
+    {
+        $rows = $this->stockopname->get_master_barang_by_ids($ids, 'zero');
+        if (count($rows) !== count($ids)) { show_error('Sebagian barang tidak tersedia atau Qty buku sudah berubah. Muat ulang daftar sebelum mencetak.', 409); return; }
+        $items = [];
+        foreach ($rows as $row) {
+            $qr = $this->qty_zero_row_qr($row);
+            if (empty($qr['asset']['exists'])) { show_error('QR belum siap untuk ' . html_escape($row['kode_barang']) . '. Generate QR terlebih dahulu.', 409); return; }
+            $items[] = ['barang' => $row, 'qrcode' => $qr['asset'], 'scan_value' => $qr['value']];
+        }
+        $printItems = $mode === 'list' ? $items : array_map(function ($item) {
+            return array_merge($item['barang'], ['qrcode_url' => $item['qrcode']['url']]);
+        }, $items);
+        $this->load->view($mode === 'list' ? 'content/admin/stockopname_qty_zero_print_list' : 'content/admin/stockopname_catalog_stock_cards', [
+            'page_title' => 'Pratinjau Cetak Barang Qty 0', 'print_heading' => 'Barang Qty 0 Terpilih',
+            'print_description' => count($items) . ' barang terpilih. Periksa pratinjau lalu klik Print.',
+            'items' => $printItems, 'inventory_date' => $this->tanggal_indo(), 'auto_print' => false, 'show_source_status' => false,
+        ]);
     }
 
     private function print_preview_asset_response($qtyMode = 'positive')

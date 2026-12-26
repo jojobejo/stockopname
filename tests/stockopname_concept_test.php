@@ -48,46 +48,29 @@ function fixtureRows($method) {
     return $connection->query($fixture . invokeModel($method))->fetch_all(MYSQLI_ASSOC);
 }
 $rows = fixtureRows('monitoring_compare_lot_base');
-check(count($rows) === 3, 'Lot berbeda dan kode berbeda tidak tergabung');
-$keyed = [];
-foreach ($rows as $row) { $keyed[$row['kode_barang'].'|'.$row['no_lot']] = $row; }
-check((int)$keyed['A|LOT1']['qty_buku'] === 110, 'Buku 100 + pending 10 = pembanding 110');
-check((int)$keyed['A|LOT2']['qty_buku'] === 50, 'Pending tidak bocor ke lot lain');
-check((int)$keyed['B|LOT1']['qty_buku'] === 20, 'Nama sama tidak mencampur pending kode lain');
-check($keyed['A|LOT1']['status_opname'] === 'tim_2', 'Tim 2 dipilih ketika hanya tim 2 match');
-check($keyed['A|LOT1']['kelengkapan_tim'] === 'lengkap' && $keyed['A|LOT1']['perbandingan_tim'] === 'berbeda', 'Kelengkapan dan beda qty kedua tim');
-check($keyed['A|LOT2']['kelengkapan_tim'] === 'menunggu_tim_2', 'Tim yang belum mengisi dibedakan dari qty nol');
-check($keyed['B|LOT1']['kelengkapan_tim'] === 'belum_diisi', 'Barang belum dihitung tetap terlihat');
+check(count($rows) === 1, 'Nama dan expired sama menggabungkan seluruh kode dan lot');
+check((int)$rows[0]['qty_buku'] === 180, 'Buku 100 + 50 + 20 ditambah pending 10 tepat sekali');
+check((int)$rows[0]['qty_tim_1'] === 155 && (int)$rows[0]['qty_tim_2'] === 110, 'Fisik dijumlah per nama dan expired untuk masing-masing tim');
+check($rows[0]['status_opname'] === 're_check', 'Fisik yang berbeda dari saldo kelompok perlu cek ulang');
+check($rows[0]['kelengkapan_tim'] === 'lengkap' && $rows[0]['perbandingan_tim'] === 'berbeda', 'Kelengkapan dan beda qty kedua tim');
 $rows = fixtureRows('base_query');
-foreach ($rows as $row) {
-    if ($row['kode_barang'] === 'A' && $row['no_lot'] === 'LOT1') {
-        check((int)$row['qty_fisik'] === 110 && (int)$row['selisih'] === 0, 'Dashboard memakai qty tim yang match');
-    }
-}
-check(count(fixtureRows('monitoring_compare_all_base')) === 2, 'Ringkasan per barang dapat dieksekusi');
+check(count($rows) === 1 && (int)$rows[0]['qty_sistem'] === 180 && (int)$rows[0]['qty_pending'] === 10 && (int)$rows[0]['selisih'] === -25, 'Dashboard konsisten dengan kelompok monitoring');
+check(count(fixtureRows('monitoring_compare_all_base')) === 1, 'Ringkasan per nama tidak terpecah berdasarkan kode');
 check($model->normalize_pending_calculation_mode('subtract') === 'add', 'Pending selalu menambah');
 $payload = invokeModel('opname_payload_from_master', [['id'=>1,'kode_barang'=>'A','dimensi'=>24], ['qty_box'=>3,'qty_pcs'=>5], 'scan_qrcode']);
 check($payload['qty'] === 77 && $payload['qty_box'] === 3 && $payload['qty_pcs'] === 5, '3 box isi 24 + 5 pcs = 77');
-$all = fixtureRows('monitoring_compare_all_base');
-foreach ($all as $row) {
-    if ($row['kode_barang'] === 'A') {
-        check($row['kelengkapan_tim'] === 'belum_lengkap' && (int)$row['lot_tim_2'] === 1, 'Kelengkapan barang memeriksa semua lot');
-    }
-}
 $originalFixture = $fixture;
-$fixture = str_replace('105 qty, 4 qty_box, 9 qty_pcs', '110 qty, 4 qty_box, 14 qty_pcs', $originalFixture);
+$fixture = str_replace(['105 qty, 4 qty_box, 9 qty_pcs', "'LOT1',110,4,14,2"], ['130 qty, 4 qty_box, 34 qty_pcs', "'LOT1',180,4,84,2"], $originalFixture);
 $rows = fixtureRows('monitoring_compare_lot_base');
-foreach ($rows as $row) { if ($row['kode_barang'] === 'A' && $row['no_lot'] === 'LOT1') { check($row['status_opname'] === 'all_match' && $row['perbandingan_tim'] === 'sama', 'Kedua tim match dan sama'); } }
-$fixture = str_replace("'LOT1',110,4,14,2", "'LOT1',109,4,13,2", $originalFixture);
+check(count($rows) === 1 && $rows[0]['status_opname'] === 'all_match' && $rows[0]['perbandingan_tim'] === 'sama', 'Kedua tim cocok pada saldo kelompok');
+$fixture = str_replace("'LOT1',110,4,14,2", "'LOT1',180,4,84,2", $originalFixture);
 $rows = fixtureRows('monitoring_compare_lot_base');
-foreach ($rows as $row) { if ($row['kode_barang'] === 'A' && $row['no_lot'] === 'LOT1') { check($row['status_opname'] === 're_check', 'Tidak ada tim match perlu cek ulang'); } }
+check($rows[0]['status_opname'] === 'tim_2', 'Tim 2 dipilih jika hanya tim 2 cocok pada saldo kelompok');
+$rows = fixtureRows('base_query');
+check((int)$rows[0]['qty_fisik'] === 180 && (int)$rows[0]['selisih'] === 0, 'Dashboard memakai qty tim yang cocok');
 $fixture = str_replace('100 qty, 4 qty_box, 4 qty_pcs, 0 pending_qty', '110 qty, 4 qty_box, 14 qty_pcs, 10 pending_qty', $originalFixture);
 $rows = fixtureRows('monitoring_compare_lot_base');
-foreach ($rows as $row) { if ($row['kode_barang'] === 'A' && $row['no_lot'] === 'LOT1') { check((int)$row['qty_buku'] === 110, 'Marker pending legacy tidak dihitung dua kali'); } }
-$fixture = str_replace("'LOT2',50,2,2,0,0,0", "'LOT2',0,0,0,0,0,0", $originalFixture);
-$fixture = str_replace("'LOT2',50,2,2,1", "'LOT2',0,0,0,1", $fixture);
-$rows = fixtureRows('monitoring_compare_lot_base');
-foreach ($rows as $row) { if ($row['kode_barang'] === 'A' && $row['no_lot'] === 'LOT2') { check($row['status_opname'] === 'tim_1' && $row['kelengkapan_tim'] === 'menunggu_tim_2', 'Qty nol tercatat sebagai sudah diperiksa'); } }
+check(count($rows) === 1 && (int)$rows[0]['qty_buku'] === 180, 'Marker pending legacy tidak dihitung dua kali');
 class DeleteCaptureFixture extends MetadataFixture {
     public $filters = [];
     public function where($key, $value) { $this->filters[$key] = $value; return $this; }

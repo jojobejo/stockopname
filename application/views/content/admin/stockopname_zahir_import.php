@@ -13,7 +13,7 @@
 </style>
 <div class="zahir-import-panel" data-import-completed="<?= $completed?'1':'0' ?>" data-csrf-name="<?= $this->config->item('csrf_protection') ? html_escape($this->security->get_csrf_token_name()) : '' ?>" data-csrf-hash="<?= $this->config->item('csrf_protection') ? html_escape($this->security->get_csrf_hash()) : '' ?>">
 <?php if($message!==''): ?><div class="alert <?= $completed?'alert-success':'alert-danger' ?>" role="status"><?= html_escape($message) ?></div><?php endif ?>
-<?php if($completed && $report): ?><div class="zahir-result"><strong><?= (int)$report['valid_count'] ?> baris diproses</strong><span class="small text-muted"> &middot; <?= count($report['new']) ?> barang baru &middot; <?= count($report['updates']) ?> nama diperbarui</span></div><?php endif ?>
+<?php if($completed && $report): ?><div class="zahir-result"><strong><?= (int)$report['valid_count'] ?> baris diproses</strong><span class="small text-muted"> &middot; <?= count($report['new']) ?> barang baru &middot; <?= count($report['updates']) ?> master diperbarui (nama/ukuran)</span></div><?php endif ?>
 <?php if($report && (!empty($report['errors']) || !empty($report['conflicts']))): ?>
 <div class="zahir-import-errors mb-3"><table class="table table-sm"><thead><tr><th>Baris / kode</th><th>Perbaikan</th></tr></thead><tbody>
 <?php foreach($report['errors'] as $error): ?><tr><td><?= (int)$error['row'] ?></td><td><?= html_escape(implode(' ', $error['errors'])) ?></td></tr><?php endforeach ?>
@@ -25,6 +25,7 @@
 <input type="hidden" name="operation" value="import">
 <label class="zahir-file-picker"><i class="fas fa-file-csv" aria-hidden="true"></i><strong class="zahir-file-name">Pilih file CSV</strong><span class="zahir-file-meta small text-muted">Klik untuk memilih file &middot; Maks. 5 MB</span><input type="file" name="snapshot_file" accept=".csv" aria-label="Pilih file CSV Zahir" required></label>
 <p class="small text-muted">Gunakan ekspor lengkap. File ini mengganti katalog aktif; hasil opname tetap.</p>
+<p class="small text-muted">Header: <code>kode_barang,nama_barang,expired_date,qty_lot,p,l,t,dimensi</code>. P/L/T harus diisi lengkap dengan bilangan bulat 0 atau lebih. Dimensi = P × L × T; boleh dikosongkan agar dihitung otomatis. Kosongkan semua ukuran untuk mempertahankan ukuran master lama. CSV lama dengan 4 atau 7 kolom tetap diterima.</p>
 <button type="submit" class="btn btn-primary zahir-import-submit"><i class="fas fa-upload mr-1" aria-hidden="true"></i> Impor sekarang</button>
 </form>
 <?php if($active): ?><p class="zahir-import-current">Terakhir diimpor: <?= html_escape($active['source_file']?:'CSV Zahir') ?> &middot; <?= html_escape($active['imported_at']) ?> UTC</p><?php endif ?>

@@ -124,6 +124,7 @@ function so_asset_print_date($value)
         <?php endforeach; ?>
     </main>
 
+    <?php if (!isset($auto_print) || $auto_print): ?>
     <script>
     window.addEventListener('load', function () {
         var images = Array.prototype.slice.call(document.images || []);
@@ -147,5 +148,6 @@ function so_asset_print_date($value)
         });
     });
     </script>
+    <?php endif; ?>
 </body>
 </html>

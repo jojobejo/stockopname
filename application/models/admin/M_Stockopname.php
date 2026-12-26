@@ -374,6 +374,13 @@ class M_Stockopname extends CI_Model
         return "COALESCE(DATE_FORMAT({$field}, '%Y-%m-%d'), DATE_FORMAT(STR_TO_DATE({$field}, '%d/%m/%Y'), '%Y-%m-%d'), DATE_FORMAT(STR_TO_DATE({$field}, '%Y-%m-%d'), '%Y-%m-%d'))";
     }
 
+    // Pending identity: normalized item name + expiry; code and lot are descriptive.
+    private function pending_match_sql($left, $right)
+    {
+        return $this->norm_nama_barang_sql($left . '.nama_barang') . ' = ' . $this->norm_nama_barang_sql($right . '.nama_barang')
+            . ' AND ' . $this->exp_key($left . '.expired_date') . ' = ' . $this->exp_key($right . '.expired_date');
+    }
+
     private function lot_key($field)
     {
         return "CASE WHEN TRIM(COALESCE({$field}, '')) IN ('', '-', '0') THEN '-' ELSE TRIM({$field}) END";
@@ -1836,24 +1843,24 @@ class M_Stockopname extends CI_Model
         ", [$cleanKey, $key, $key])->result_array();
     }
 
-    public function pending_totals_by_kode_barang($kodeBarang)
+    public function pending_totals_by_name($namaBarang)
     {
         if (!$this->ensure_pending_tables()) { return []; }
-        $key = trim((string)$kodeBarang);
-        $cleanKey = trim(str_replace('*', '', $key));
+        $key = trim((string)$namaBarang);
         $normNama = $this->norm_nama_barang_sql('nama_barang');
+        $normInput = $this->norm_nama_barang_sql('?');
+        $expKey = $this->exp_key('expired_date');
 
         $rows = $this->db->query("
-            SELECT expired_date, MAX(COALESCE(NULLIF(TRIM(no_lot), ''), '-')) AS no_lot,
+            SELECT {$expKey} AS expired_date,
                 SUM(qty) AS qty, SUM(qty_box) AS qty_box, SUM(qty_pcs) AS qty_pcs
             FROM {$this->pendingTable}
-            WHERE {$normNama} = ? OR nama_barang = ? OR kode_barang = ?
-            GROUP BY expired_date
-        ", [$cleanKey, $key, $key])->result_array();
+            WHERE {$normNama} = {$normInput}
+            GROUP BY {$expKey}
+        ", [$key])->result_array();
 
         $result = [];
         foreach ($rows as $row) {
-            $result[$row['expired_date'].'|'.$row['no_lot']] = $row;
             $result[$row['expired_date']] = $row;
         }
         return $result;
@@ -2712,7 +2719,8 @@ class M_Stockopname extends CI_Model
 
     private function master_barang_positive_qty_filter()
     {
-        $this->db->where('COALESCE(qty, 0) > 0', null, false);
+        $manual = $this->db->field_exists('qrcode_value', $this->masterTable) ? " OR qrcode_value LIKE 'MQ|%'" : '';
+        $this->db->where('(COALESCE(qty, 0) > 0' . $manual . ')', null, false);
     }
 
     private function master_barang_zero_qty_filter()
@@ -2756,9 +2764,7 @@ class M_Stockopname extends CI_Model
             $parts = [];
             foreach (['qty', 'qty_box', 'qty_pcs'] as $qtyField) {
                 $parts[] = "(SELECT COALESCE(SUM(p.{$qtyField}), 0) FROM {$this->pendingTable} p
-                    WHERE p.kode_barang = {$this->masterTable}.kode_barang
-                    AND p.expired_date = {$this->masterTable}.expired_date
-                    AND COALESCE(NULLIF(TRIM(p.no_lot), ''), '-') = COALESCE(NULLIF(TRIM({$this->masterTable}.no_lot), ''), '-')) AS pending_{$qtyField}";
+                    WHERE " . $this->pending_match_sql('p', $this->masterTable) . ") AS pending_{$qtyField}";
             }
             $pendingSelect = implode(',', $parts);
         }
@@ -2853,6 +2859,9 @@ class M_Stockopname extends CI_Model
                 )";
             } else {
                 $exists = "EXISTS (SELECT 1 FROM {$this->masterBarangAllTable} b WHERE b.nama_barang = {$this->masterTable}.nama_barang AND TRIM(COALESCE(b.qrcode, '')) <> '' AND b.qrcode <> '-')";
+            }
+            if ($this->db->field_exists('qrcode_value', $this->masterTable)) {
+                $exists = '(' . $exists . " OR (qrcode_value LIKE 'MQ|%' AND qrcode_status = 'DONE'))";
             }
             $this->db->where(($status === 'pending' ? 'NOT ' : '') . $exists, null, false);
             return;
@@ -3078,6 +3087,208 @@ class M_Stockopname extends CI_Model
         ];
     }
 
+    public function manual_qr_item($value)
+    {
+        return $this->registered_master_qr_item($value, 'MQ');
+    }
+
+    public function qty_zero_qr_item($value)
+    {
+        return $this->registered_master_qr_item($value, 'QZ');
+    }
+
+    private function registered_master_qr_item($value, $prefix)
+    {
+        if (!preg_match('/^' . $prefix . '\|([1-9][0-9]*)\|(\d{4}-\d{2}-\d{2})\|([a-f0-9]{16})$/', $value, $match)) { return null; }
+        $row = $this->db->where('id', (int)$match[1])->where('expired_date', $match[2])
+            ->where('qrcode_value', $value)->get($this->masterTable)->row_array();
+        if (!$row || substr(hash('sha256', $row['kode_barang'] . "\n" . $row['nama_barang']), 0, 16) !== $match[3]) { return null; }
+        return $row;
+    }
+
+    public function qty_zero_master_page($search, $page = 1, $perPage = 20)
+    {
+        $page = max(1, (int)$page);
+        $perPage = min(50, max(1, (int)$perPage));
+        $query = function () use ($search) {
+            $this->db->from($this->masterTable)->where('COALESCE(qty, 0) = 0', null, false);
+            if ($search !== '') {
+                $this->db->group_start()->like('kode_barang', $search)->or_like('nama_barang', $search)
+                    ->or_like('expired_date', $search)->or_like('no_lot', $search)->group_end();
+            }
+        };
+        $query();
+        $filtered = (int)$this->db->count_all_results();
+        $page = min($page, max(1, (int)ceil($filtered / $perPage)));
+        $query();
+        $rows = $this->db->select('id, kode_barang, nama_barang, expired_date, no_lot, qty, qty_pcs, qty_box, dimensi, qrcode_value, qrcode_file')
+            ->order_by('nama_barang', 'ASC')->order_by('expired_date', 'ASC')->order_by('id', 'ASC')
+            ->limit($perPage, ($page - 1) * $perPage)->get()->result_array();
+        return ['rows' => $rows, 'page' => $page, 'pages' => max(1, (int)ceil($filtered / $perPage)),
+            'filtered' => $filtered, 'total' => $this->count_all_master_barang('zero')];
+    }
+
+    public function create_qty_zero_master(array $input)
+    {
+        $lock = 'manual_qr_' . substr(hash('sha256', $this->db->database), 0, 40);
+        $acquired = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', [$lock])->row_array();
+        if (empty($acquired['acquired'])) { return ['status'=>false, 'message'=>'Penyimpanan barang sedang diproses. Silakan coba kembali.']; }
+        $this->db->trans_begin();
+        try {
+            $exists = $this->db->where('kode_barang', $input['kode_barang'])->where('expired_date', $input['expired_date'])
+                ->where('no_lot', $input['no_lot'])->count_all_results($this->masterTable);
+            if ($exists) { throw new RuntimeException('Kode barang, expired date, dan lot tersebut sudah tersedia pada master opname.'); }
+            $data = array_intersect_key($input, array_flip(['kode_barang','nama_barang','expired_date','no_lot','dimensi']));
+            $data = array_merge($data, ['qty'=>0, 'qty_box'=>0, 'qty_pcs'=>0, 'qrcode_status'=>'PENDING']);
+            if (!$this->db->insert($this->masterTable, $data) || !$this->db->trans_status()) { throw new RuntimeException('Gagal menambahkan stok Qty 0.'); }
+            $data['id'] = (int)$this->db->insert_id();
+            if (!$this->db->trans_commit()) { throw new RuntimeException('Gagal menyelesaikan penyimpanan stok Qty 0.'); }
+            return ['status'=>true, 'message'=>'Data stok Qty 0 berhasil ditambahkan. Gunakan Generate QR untuk membuat label.', 'data'=>$data];
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            return ['status'=>false, 'message'=>$e instanceof RuntimeException ? $e->getMessage() : 'Gagal menambahkan stok Qty 0.'];
+        } finally { $this->db->query('SELECT RELEASE_LOCK(?)', [$lock]); }
+    }
+
+    public function delete_qty_zero_master($id)
+    {
+        return $this->delete_master_item_safely($id, true);
+    }
+
+    public function delete_master_barang_item($id)
+    {
+        return $this->delete_master_item_safely($id, false);
+    }
+
+    private function delete_master_item_safely($id, $qtyZeroOnly)
+    {
+        $this->db->trans_begin();
+        try {
+            $row = $this->db->query('SELECT * FROM ' . $this->db->escape_identifiers($this->masterTable)
+                . ' WHERE id = ?' . ($qtyZeroOnly ? ' AND COALESCE(qty, 0) = 0' : '') . ' FOR UPDATE', [(int)$id])->row_array();
+            if (!$row) { throw new RuntimeException($qtyZeroOnly ? 'Barang tidak ditemukan atau Qty buku sudah berubah dari 0.' : 'Item master opname tidak ditemukan.'); }
+            // Deleting a master must not remove or orphan operational history.
+            foreach ([$this->opnameTable, $this->manualOpnameTable, $this->manualMasterTable, $this->pendingTable] as $table) {
+                if (!$this->db->table_exists($table)) { continue; }
+                $hasSource = $this->db->field_exists('source_id', $table);
+                $hasIdentity = $this->db->field_exists('kode_barang', $table) && $this->db->field_exists('expired_date', $table);
+                if (!$hasSource && !$hasIdentity) { continue; }
+                $this->db->from($table)->group_start();
+                if ($hasSource) { $this->db->where('source_id', (int)$id); }
+                if ($hasIdentity) {
+                    if ($hasSource) { $this->db->or_group_start(); } else { $this->db->group_start(); }
+                    $this->db->where('kode_barang', $row['kode_barang'])->where('expired_date', $row['expired_date']);
+                    if ($table !== $this->pendingTable && $this->db->field_exists('no_lot', $table)) { $this->db->where('no_lot', $row['no_lot']); }
+                    $this->db->group_end();
+                }
+                $this->db->group_end();
+                if ($this->db->count_all_results() > 0) { throw new RuntimeException('Item sudah digunakan pada data opname, request, atau pending. Penghapusan ditolak agar histori tetap utuh.'); }
+            }
+            foreach (['stockopname_zahir_qrlotexp'=>'master_id', 'stockopname_recyclebin_input'=>'original_source_id'] as $table=>$column) {
+                if ($this->db->table_exists($table) && $this->db->field_exists($column, $table)
+                    && $this->db->where($column, (int)$id)->count_all_results($table) > 0) {
+                    throw new RuntimeException('Item masih dirujuk oleh snapshot Zahir atau histori. Penghapusan ditolak.');
+                }
+            }
+            $this->db->where('id', (int)$id);
+            if ($qtyZeroOnly) { $this->db->where('COALESCE(qty, 0) = 0', null, false); }
+            if (!$this->db->delete($this->masterTable)
+                || $this->db->affected_rows() !== 1 || !$this->db->trans_status()) { throw new RuntimeException('Gagal menghapus item master opname.'); }
+            if (!$this->db->trans_commit()) { throw new RuntimeException('Gagal menyelesaikan penghapusan item.'); }
+            return ['status'=>true, 'message'=>$qtyZeroOnly ? 'Item stok Qty 0 berhasil dihapus.' : 'Item master opname berhasil dihapus.', 'data'=>['id'=>(int)$id]];
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            return ['status'=>false, 'message'=>$e instanceof RuntimeException ? $e->getMessage() : 'Gagal menghapus item master opname.'];
+        }
+    }
+
+    public function generate_qty_zero_master_qr($id, callable $generate)
+    {
+        $path = null;
+        $this->db->trans_begin();
+        try {
+            $row = $this->db->query('SELECT * FROM ' . $this->db->escape_identifiers($this->masterTable)
+                . ' WHERE id = ? AND COALESCE(qty, 0) = 0 FOR UPDATE', [(int)$id])->row_array();
+            if (!$row) { throw new RuntimeException('Barang tidak ditemukan atau Qty buku sudah berubah dari 0.'); }
+            $date = DateTime::createFromFormat('!Y-m-d', (string)$row['expired_date']);
+            if (trim((string)$row['kode_barang']) === '' || trim((string)$row['nama_barang']) === ''
+                || !$date || $date->format('Y-m-d') !== $row['expired_date']) {
+                throw new RuntimeException('Lengkapi kode, nama barang, dan expired date yang valid sebelum membuat QR.');
+            }
+            // Keep an existing registered manual QR so previously printed labels remain valid.
+            $value = (string)($row['qrcode_value'] ?? '');
+            if (!$this->manual_qr_item($value) && !$this->qty_zero_qr_item($value)) {
+                $value = 'QZ|' . $row['id'] . '|' . $row['expired_date'] . '|'
+                    . substr(hash('sha256', $row['kode_barang'] . "\n" . $row['nama_barang']), 0, 16);
+                $row['qrcode_file'] = 'assets/qrcode/stockopname/QZ_' . $row['id'] . '_' . substr(hash('sha256', $value), 0, 16) . '.png';
+            }
+            if (empty($row['qrcode_file'])) {
+                $row['qrcode_file'] = 'assets/qrcode/stockopname/QZ_' . $row['id'] . '_' . substr(hash('sha256', $value), 0, 16) . '.png';
+            }
+            if (empty($row['qrcode_file']) || !is_file(FCPATH . $row['qrcode_file'])) {
+                $path = FCPATH . $row['qrcode_file'];
+                if (!$generate($value, $row['qrcode_file'])) { throw new RuntimeException('Gagal membuat gambar QR Qty 0.'); }
+            }
+            if (!$this->mark_qrcode_success($id, $value, $row['qrcode_file']) || !$this->db->trans_status()) {
+                throw new RuntimeException('Gagal menyimpan QR Qty 0.');
+            }
+            if (!$this->db->trans_commit()) { throw new RuntimeException('Gagal menyelesaikan transaksi QR Qty 0.'); }
+            return ['status' => true, 'data' => array_merge($row, ['qrcode_value' => $value]), 'message' => 'QR Qty 0 siap digunakan.'];
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            if ($path && is_file($path)) { unlink($path); }
+            return ['status' => false, 'message' => $e instanceof RuntimeException ? $e->getMessage() : 'Gagal membuat QR Qty 0.'];
+        }
+    }
+
+    public function create_manual_qr_master($kode, $nama, $expired, callable $generate)
+    {
+        // Serialize duplicate checks across requests without adding a schema constraint to existing data.
+        $lock = 'manual_qr_' . substr(hash('sha256', $this->db->database), 0, 40);
+        $acquired = $this->db->query('SELECT GET_LOCK(?, 10) AS acquired', [$lock])->row_array();
+        if (empty($acquired['acquired'])) { return ['status' => false, 'message' => 'Proses lain masih menyimpan QR manual. Coba kembali.']; }
+        $path = null;
+        $started = false;
+        try {
+            $this->db->trans_begin();
+            $started = true;
+            $existing = $this->db->where('kode_barang', $kode)->where('expired_date', $expired)
+                ->get($this->masterTable)->result_array();
+            if ($existing) {
+                if (count($existing) !== 1 || $existing[0]['nama_barang'] !== $nama
+                    || strpos((string)($existing[0]['qrcode_value'] ?? ''), 'MQ|') !== 0
+                    || !$this->manual_qr_item($existing[0]['qrcode_value'])) {
+                    throw new RuntimeException('Kode barang dan expired date sudah ada. Periksa master opname agar tidak membuat duplikasi.');
+                }
+                $data = $existing[0];
+            } else {
+                $data = ['kode_barang' => $kode, 'nama_barang' => $nama, 'expired_date' => $expired,
+                    'no_lot' => '0', 'qty' => 0, 'qty_pcs' => 0, 'qty_box' => 0, 'dimensi' => 0];
+                if (!$this->db->insert($this->masterTable, $data)) { throw new RuntimeException('Gagal menyimpan master opname.'); }
+                $data['id'] = (int)$this->db->insert_id();
+                $data['qrcode_value'] = 'MQ|' . $data['id'] . '|' . $expired . '|'
+                    . substr(hash('sha256', $kode . "\n" . $nama), 0, 16);
+                $data['qrcode_file'] = 'assets/qrcode/stockopname/MQ_' . $data['id'] . '.png';
+            }
+            if (!is_file(FCPATH . $data['qrcode_file'])) {
+                $path = FCPATH . $data['qrcode_file'];
+                if (!$generate($data['qrcode_value'], $data['qrcode_file'])) { throw new RuntimeException('Gagal membuat gambar QR manual.'); }
+            }
+            if (!$this->mark_qrcode_success($data['id'], $data['qrcode_value'], $data['qrcode_file']) || !$this->db->trans_status()) {
+                throw new RuntimeException('Gagal menyimpan QR manual.');
+            }
+            if (!$this->db->trans_commit()) { throw new RuntimeException('Gagal menyelesaikan penyimpanan QR manual.'); }
+            $started = false;
+            return ['status' => true, 'message' => 'Master opname dan QR manual siap digunakan.', 'data' => $data];
+        } catch (Throwable $e) {
+            if ($started) { $this->db->trans_rollback(); }
+            if ($path && is_file($path)) { unlink($path); }
+            return ['status' => false, 'message' => $e instanceof RuntimeException ? $e->getMessage() : 'Gagal menyimpan QR manual.'];
+        } finally {
+            $this->db->query('SELECT RELEASE_LOCK(?)', [$lock]);
+        }
+    }
+
     public function create_master_barang_from_source($sourceId, array $input)
     {
         if (!$this->db->table_exists($this->masterBarangAllTable) || !$this->db->table_exists($this->masterTable)) {
@@ -3176,6 +3387,7 @@ class M_Stockopname extends CI_Model
 
         $columns = [
             'kd_do' => "ALTER TABLE `{$this->pendingTable}` ADD `kd_do` VARCHAR(100) NOT NULL DEFAULT '' AFTER `id`",
+            'tgl_transaksi' => "ALTER TABLE `{$this->pendingTable}` ADD `tgl_transaksi` DATE NULL DEFAULT NULL AFTER `kd_do`",
             'kode_barang' => "ALTER TABLE `{$this->pendingTable}` ADD `kode_barang` VARCHAR(50) NOT NULL DEFAULT '' AFTER `id`",
             'expired_date' => "ALTER TABLE `{$this->pendingTable}` ADD `expired_date` DATE NULL DEFAULT NULL AFTER `nama_barang`",
             'qty_pcs' => "ALTER TABLE `{$this->pendingTable}` ADD `qty_pcs` INT(12) NOT NULL DEFAULT 0 AFTER `qty`",
@@ -3275,8 +3487,8 @@ class M_Stockopname extends CI_Model
         $row = $this->db
             ->select('COALESCE(SUM(qty), 0) AS qty, COALESCE(SUM(qty_pcs), 0) AS qty_pcs, COALESCE(SUM(qty_box), 0) AS qty_box', false)
             ->from($this->pendingTable)
-            ->where('nama_barang', trim((string)$namaBarang))
-            ->where('expired_date', trim((string)$expiredDate))
+            ->where($this->norm_nama_barang_sql('nama_barang') . ' = ' . $this->norm_nama_barang_sql($this->db->escape(trim((string)$namaBarang))), null, false)
+            ->where($this->exp_key('expired_date') . ' = ' . $this->db->escape(trim((string)$expiredDate)), null, false)
             ->get()
             ->row_array();
 
@@ -3295,7 +3507,8 @@ class M_Stockopname extends CI_Model
             SET qty = qty - pending_qty, qty_box = qty_box - pending_qty_box,
                 qty_pcs = qty_pcs - pending_qty_pcs,
                 pending_qty = 0, pending_qty_box = 0, pending_qty_pcs = 0
-            WHERE nama_barang = ? AND expired_date = ?", [$namaBarang, $expiredDate]);
+            WHERE " . $this->norm_nama_barang_sql('nama_barang') . ' = ' . $this->norm_nama_barang_sql('?') . '
+                AND ' . $this->exp_key('expired_date') . ' = ?', [$namaBarang, $expiredDate]);
         return ['status' => (bool)$updated, 'mode' => 'add'];
     }
 
@@ -3338,11 +3551,9 @@ class M_Stockopname extends CI_Model
             ->get()
             ->row_array();
 
-        $normMaster = $this->norm_nama_barang_sql('m.nama_barang');
-        $normPending = $this->norm_nama_barang_sql('p.nama_barang');
         $unmatched = $this->db->query("SELECT COUNT(*) AS total FROM {$this->pendingTable} p
             WHERE NOT EXISTS (SELECT 1 FROM {$this->masterTable} m
-                WHERE {$normMaster} = {$normPending} AND m.expired_date = p.expired_date)")->row_array();
+                WHERE " . $this->pending_match_sql('m', 'p') . ' )')->row_array();
 
         return [
             'unmatched_count' => (int)($unmatched['total'] ?? 0),
@@ -3578,50 +3789,51 @@ class M_Stockopname extends CI_Model
         ];
     }
 
-    public function pending_master_options($limit = 5000)
+    public function pending_master_options($limit = 5000, $namaBarang = null, $expiredDate = null)
     {
         if (!$this->db->table_exists($this->masterTable)) {
             return [];
         }
 
         $expKey = $this->exp_key('expired_date');
-        $dimensi = $this->master_dimensi_aggregate_sql($this->masterTable . '.kode_barang');
+        $normName = $this->norm_nama_barang_sql('nama_barang');
+        $dimensi = $this->master_dimensi_aggregate_sql();
+        if ($this->db->field_exists('dimensi', $this->masterTable)) {
+            $dimensi = "CASE WHEN COUNT(DISTINCT COALESCE(dimensi, 0)) > 1 THEN 0 ELSE {$dimensi} END";
+        }
+        $where = "TRIM(COALESCE(nama_barang, '')) <> ''"; $bindings = [];
+        if ($namaBarang !== null) { $where .= " AND {$normName} = " . $this->norm_nama_barang_sql('?'); $bindings[] = $namaBarang; }
+        if ($expiredDate !== null) { $where .= " AND {$expKey} = ?"; $bindings[] = $expiredDate; }
 
         return $this->db->query("
             SELECT
                 MIN(id) AS id,
-                kode_barang,
+                MAX(kode_barang) AS kode_barang,
                 MAX(nama_barang) AS nama_barang,
                 MAX(expired_date) AS expired_date,
-                COALESCE(NULLIF(TRIM(no_lot), ''), '-') AS no_lot,
+                MAX(COALESCE(NULLIF(TRIM(no_lot), ''), '-')) AS no_lot,
                 {$dimensi} AS dimensi,
                 SUM(COALESCE(qty, 0)) AS qty,
                 SUM(COALESCE(qty_pcs, 0)) AS qty_pcs,
                 SUM(COALESCE(qty_box, 0)) AS qty_box
             FROM {$this->masterTable}
-            WHERE TRIM(COALESCE(kode_barang, '')) <> ''
-            GROUP BY kode_barang, nama_barang, no_lot, {$expKey}
-            ORDER BY kode_barang ASC, {$expKey} ASC
+            WHERE {$where}
+            GROUP BY {$normName}, {$expKey}
+            ORDER BY {$normName} ASC, {$expKey} ASC
             LIMIT " . max(1, min(20000, (int)$limit))
-        )->result_array();
+        , $bindings)->result_array();
     }
 
-    public function pending_master_option($kodeBarang, $expiredDate, $noLot = '-')
+    public function pending_master_option($namaBarang, $expiredDate)
     {
-        $kodeBarang = trim((string)$kodeBarang);
+        $namaBarang = trim((string)$namaBarang);
         $expiredDate = trim((string)$expiredDate);
-        if ($kodeBarang === '' || $expiredDate === '' || !$this->db->table_exists($this->masterTable)) {
+        if ($namaBarang === '' || $expiredDate === '' || !$this->db->table_exists($this->masterTable)) {
             return null;
         }
 
-        $rows = $this->master_item_options_by_kode_barang($kodeBarang);
-        foreach ($rows as $row) {
-            if ((string)($row['expired_date'] ?? '') === $expiredDate && (string)$row['no_lot'] === (string)$noLot) {
-                return $row;
-            }
-        }
-
-        return null;
+        $rows = $this->pending_master_options(1, $namaBarang, $expiredDate);
+        return $rows ? $rows[0] : null;
     }
 
     private function apply_pending_keyword($keyword)
@@ -3640,28 +3852,42 @@ class M_Stockopname extends CI_Model
             ->group_end();
     }
 
-    public function pending_count($keyword = '')
+    private function apply_pending_status($status)
+    {
+        if (!in_array($status, ['unmatched', 'matched'], true)) { return; }
+        if (!$this->db->table_exists($this->masterTable)) {
+            if ($status === 'matched') { $this->db->where('1 = 0', null, false); }
+            return;
+        }
+        $exists = 'EXISTS (SELECT 1 FROM ' . $this->masterTable . ' pm WHERE ' . $this->pending_match_sql('pm', 'p') . ')';
+        $this->db->where(($status === 'unmatched' ? 'NOT ' : '') . $exists, null, false);
+    }
+
+    public function pending_count($keyword = '', $status = '')
     {
         $this->ensure_pending_tables();
         $this->db
             ->from($this->pendingTable . ' p');
         $this->apply_pending_keyword($keyword);
+        $this->apply_pending_status($status);
 
         return (int)$this->db->count_all_results();
     }
 
-    public function pending_rows($keyword = '', $limit = 500, $offset = 0)
+    public function pending_rows($keyword = '', $limit = 500, $offset = 0, $status = '')
     {
         $this->ensure_pending_tables();
         $masterIdSelect = $this->db->table_exists($this->masterTable) ? 'm.id AS master_id' : '0 AS master_id';
         $masterKodeSelect = $this->db->table_exists($this->masterTable) ? 'm.kode_barang AS master_kode_barang' : "'' AS master_kode_barang";
+        $masterNamaSelect = $this->db->table_exists($this->masterTable) ? 'm.nama_barang AS master_nama_barang' : "'' AS master_nama_barang";
         $this->db
-            ->select('p.id, p.kd_do, p.kode_barang, p.nama_barang, p.expired_date, p.no_lot, p.qty, p.qty_pcs, p.qty_box, p.created_by, p.updated_by, p.created_at, p.updated_at, ' . $masterIdSelect . ', ' . $masterKodeSelect, false)
+            ->select('p.id, p.kd_do, p.kode_barang, p.nama_barang, p.expired_date, p.no_lot, p.qty, p.qty_pcs, p.qty_box, p.created_by, p.updated_by, p.created_at, p.updated_at, ' . $masterIdSelect . ', ' . $masterKodeSelect . ', ' . $masterNamaSelect, false)
             ->from($this->pendingTable . ' p');
         if ($this->db->table_exists($this->masterTable)) {
-            $this->db->join($this->masterTable . ' m', 'm.id = (SELECT MIN(mi.id) FROM ' . $this->masterTable . " mi WHERE mi.kode_barang = p.kode_barang AND mi.expired_date = p.expired_date AND COALESCE(NULLIF(TRIM(mi.no_lot), ''), '-') = COALESCE(NULLIF(TRIM(p.no_lot), ''), '-'))", 'left', false);
+            $this->db->join($this->masterTable . ' m', 'm.id = (SELECT MIN(mi.id) FROM ' . $this->masterTable . ' mi WHERE ' . $this->pending_match_sql('mi', 'p') . ')', 'left', false);
         }
         $this->apply_pending_keyword($keyword);
+        $this->apply_pending_status($status);
 
         return $this->db
             ->order_by('p.expired_date', 'ASC')
@@ -3694,8 +3920,8 @@ class M_Stockopname extends CI_Model
             'expired_date' => trim((string)($input['expired_date'] ?? '')),
             'no_lot' => trim((string)($input['no_lot'] ?? '')),
             'qty' => max(0, (int)($input['qty'] ?? 0)),
-            'qty_pcs' => max(0, (int)($input['qty_pcs'] ?? 0)),
-            'qty_box' => max(0, (int)($input['qty_box'] ?? 0)),
+            'qty_pcs' => 0,
+            'qty_box' => 0,
             'updated_by' => (string)$actor,
         ];
         if ($this->db->field_exists('kd_faktur', $this->pendingTable)) {
@@ -3737,6 +3963,92 @@ class M_Stockopname extends CI_Model
 
         $row = $this->pending_by_id($id);
         return ['status' => true, 'message' => 'Barang pending berhasil disimpan.', 'data' => ['row' => $row, 'sync' => $sync]];
+    }
+
+    public function import_pending(array $rows, $actor)
+    {
+        $this->ensure_pending_tables();
+        $options = []; $prepared = []; $unmatched = 0; $seen = []; $skipped = 0;
+        $hasFaktur = $this->db->field_exists('kd_faktur', $this->pendingTable);
+        $hasExp = $this->db->field_exists('exp_date', $this->pendingTable);
+        $hasInputAt = $this->db->field_exists('input_at', $this->pendingTable);
+        foreach ($rows as $row) {
+            // Compare source fields exactly; grouping for stock remains name + expiry.
+            $row['no_lot'] = trim((string)($row['no_lot'] ?? '-'));
+            $source = [
+                'kd_do' => (string)$row['kd_do'], 'tgl_transaksi' => $row['tgl_transaksi'],
+                'kode_barang' => (string)$row['kode_barang'], 'nama_barang' => (string)$row['nama_barang'],
+                'expired_date' => $row['expired_date'], 'no_lot' => $row['no_lot'], 'qty' => (int)$row['qty'],
+            ];
+            $duplicateKey = json_encode($source);
+            if (isset($seen[$duplicateKey])) { $skipped++; continue; }
+            $seen[$duplicateKey] = true;
+            $duplicate = $this->db->from($this->pendingTable);
+            foreach (['kd_do', 'kode_barang', 'nama_barang', 'no_lot'] as $field) {
+                $duplicate->where('BINARY ' . $field . ' = BINARY ' . $this->db->escape($source[$field]), null, false);
+            }
+            $duplicate->where('tgl_transaksi', $source['tgl_transaksi'])
+                ->where($this->exp_key('expired_date') . ' = ' . $this->db->escape($source['expired_date']), null, false)
+                ->where('qty', $source['qty']);
+            if ($duplicate->count_all_results() > 0) { $skipped++; continue; }
+            $identity = json_encode([$row['nama_barang'], $row['expired_date']]);
+            if (!array_key_exists($identity, $options)) { $options[$identity] = $this->pending_master_option($row['nama_barang'], $row['expired_date']); }
+            $master = $options[$identity];
+            $prefix = 'Baris ' . $row['source_row'] . ': ';
+            $row['no_lot'] = trim((string)($row['no_lot'] ?? '-'));
+            if (!$master) { $unmatched++; }
+            // Legacy columns remain zero; qty is the sole pending quantity.
+            $row['qty_pcs'] = 0; $row['qty_box'] = 0;
+            unset($row['source_row']);
+            $row['created_by'] = (string)$actor; $row['updated_by'] = (string)$actor;
+            if ($hasFaktur) { $row['kd_faktur'] = $row['kd_do']; }
+            if ($hasExp) { $row['exp_date'] = $row['expired_date']; }
+            if ($hasInputAt) { $row['input_at'] = date('Y-m-d H:i:s'); }
+            $prepared[] = $row;
+        }
+        if (!$prepared) { return ['status' => $skipped > 0, 'message' => $skipped . ' baris duplikat diabaikan. Tidak ada data baru untuk diimpor.', 'data' => ['imported' => 0, 'skipped' => $skipped, 'unmatched' => 0]]; }
+        $debug = $this->db->db_debug; $this->db->db_debug = false;
+        $this->db->trans_begin();
+        try {
+            if ($this->db->insert_batch($this->pendingTable, $prepared) === false) { throw new RuntimeException('Insert gagal.'); }
+            $this->sync_pending_keys($prepared);
+            if ($this->db->trans_status() === false) { throw new RuntimeException('Sinkronisasi gagal.'); }
+            $this->db->trans_commit();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            log_message('error', 'Import pending: ' . $e->getMessage());
+            return ['status' => false, 'message' => 'Impor gagal disimpan. Seluruh perubahan impor dibatalkan.'];
+        } finally { $this->db->db_debug = $debug; }
+        return ['status' => true, 'message' => count($prepared) . ' baris berhasil diimpor. ' . $skipped . ' baris duplikat diabaikan. ' . $unmatched . ' baris perlu pemetaan admin.', 'data' => ['imported' => count($prepared), 'unmatched' => $unmatched, 'skipped' => $skipped]];
+    }
+
+    public function delete_all_pending($actor)
+    {
+        $this->ensure_pending_tables();
+        $debug = $this->db->db_debug; $this->db->db_debug = false;
+        $this->db->trans_begin();
+        try {
+            // DELETE is transactional; do not TRUNCATE or reset identifiers.
+            if (!$this->db->query("DELETE FROM {$this->pendingTable}")) { throw new RuntimeException('Delete gagal.'); }
+            $deleted = (int)$this->db->affected_rows();
+            // Remove legacy embedded pending once, preserving the original book balance.
+            if (!$this->db->query("UPDATE {$this->masterTable}
+                SET qty = qty - COALESCE(pending_qty, 0),
+                    qty_box = qty_box - COALESCE(pending_qty_box, 0),
+                    qty_pcs = qty_pcs - COALESCE(pending_qty_pcs, 0),
+                    pending_qty = 0, pending_qty_box = 0, pending_qty_pcs = 0
+                WHERE COALESCE(pending_qty, 0) <> 0 OR COALESCE(pending_qty_box, 0) <> 0 OR COALESCE(pending_qty_pcs, 0) <> 0")) {
+                throw new RuntimeException('Sinkronisasi gagal.');
+            }
+            if (!$this->db->trans_status()) { throw new RuntimeException('Transaksi gagal.'); }
+            $this->db->trans_commit();
+        } catch (Throwable $e) {
+            $this->db->trans_rollback();
+            log_message('error', 'Delete all pending: ' . $e->getMessage());
+            return ['status' => false, 'message' => 'Gagal menghapus data pending. Seluruh perubahan dibatalkan.'];
+        } finally { $this->db->db_debug = $debug; }
+        log_message('info', 'Delete all pending: ' . json_encode(['actor' => (string)$actor, 'deleted' => $deleted]));
+        return ['status' => true, 'message' => $deleted . ' data pending berhasil dihapus.', 'data' => ['deleted' => $deleted]];
     }
 
     public function delete_pending($id)
@@ -3935,19 +4247,17 @@ class M_Stockopname extends CI_Model
         // Batch pending_qty dari stockopname_pending dalam 1 query
         $pendingMap = [];
         if ($this->db->table_exists($this->pendingTable)) {
-            $codes = array_values(array_unique(array_filter(array_map(function ($r) {
-                return trim((string)($r['kode_barang'] ?? ''));
-            }, $rows))));
-            if (!empty($codes)) {
-                $pendingRows = $this->db->select("kode_barang, expired_date, COALESCE(NULLIF(TRIM(no_lot), ''), '-') AS norm_lot, COALESCE(SUM(qty), 0) AS pending_qty, COALESCE(SUM(qty_box), 0) AS pending_qty_box, COALESCE(SUM(qty_pcs), 0) AS pending_qty_pcs", false)
-                    ->from($this->pendingTable)
-                    ->where_in('kode_barang', $codes)
-                    ->group_by(["kode_barang", "expired_date", "COALESCE(NULLIF(TRIM(no_lot), ''), '-')"], false)
+            $ids = array_values(array_unique(array_map('intval', array_column($rows, 'id'))));
+            if ($ids) {
+                $pendingRows = $this->db->select('mi.id, COALESCE(SUM(p.qty), 0) AS pending_qty, COALESCE(SUM(p.qty_box), 0) AS pending_qty_box, COALESCE(SUM(p.qty_pcs), 0) AS pending_qty_pcs', false)
+                    ->from($this->masterTable . ' mi')
+                    ->join($this->pendingTable . ' p', $this->pending_match_sql('mi', 'p'), 'left', false)
+                    ->where_in('mi.id', $ids)
+                    ->group_by('mi.id')
                     ->get()
                     ->result_array();
                 foreach ($pendingRows as $p) {
-                    $key = $p['kode_barang'] . '|' . $p['expired_date'] . '|' . $p['norm_lot'];
-                    $pendingMap[$key] = $p;
+                    $pendingMap[(int)$p['id']] = $p;
                 }
             }
         }
@@ -3957,9 +4267,7 @@ class M_Stockopname extends CI_Model
             if ($cid > 0 && isset($dimMap[$cid])) {
                 $row['dimensi'] = $dimMap[$cid];
             }
-            $lot = trim((string)($row['no_lot'] ?? ''));
-            $normLot = $lot === '' ? '-' : $lot;
-            $pKey = ($row['kode_barang'] ?? '') . '|' . ($row['expired_date'] ?? '') . '|' . $normLot;
+            $pKey = (int)$row['id'];
             if (isset($pendingMap[$pKey])) {
                 $row['pending_qty'] = $pendingMap[$pKey]['pending_qty'];
                 $row['pending_qty_box'] = $pendingMap[$pKey]['pending_qty_box'];
@@ -3971,6 +4279,11 @@ class M_Stockopname extends CI_Model
 
     public function master_barang_sync_status(array $row, $zahirCatalog = null)
     {
+        if (strpos((string)($row['qrcode_value'] ?? ''), 'MQ|') === 0) {
+            return $this->manual_qr_item($row['qrcode_value']) && is_file(FCPATH . ($row['qrcode_file'] ?? ''))
+                ? ['status' => 'manual_ready', 'reason' => 'Master input manual; QR siap dipindai. Stok buku mengikuti master opname.']
+                : ['status' => 'manual_invalid', 'reason' => 'QR manual perlu dibuat ulang: file hilang atau identitas barang berubah.'];
+        }
         if (empty($row['catalog_id'])) {
             return ['status' => 'not_in_local', 'reason' => 'Nama barang tidak ditemukan pada Master Barang lokal.'];
         }

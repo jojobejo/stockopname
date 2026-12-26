@@ -39,7 +39,7 @@ echo "PASS: Daftar, filter, dan ringkasan QR Master Opname\n";
 $pending = $model->pending_master_options(2);
 if ($pending) {
     $row = $pending[0];
-    if (!$model->pending_master_option($row['kode_barang'], $row['expired_date'], $row['no_lot'])) { throw new RuntimeException('Pilihan pending gagal'); }
+    if (!$model->pending_master_option($row['nama_barang'], $row['expired_date'])) { throw new RuntimeException('Pilihan pending gagal'); }
     if (!$model->get_master_barang_by_id($row['id'])) { throw new RuntimeException('Detail master gagal'); }
     $model->manual_expired_options($row['kode_barang'], '');
 }

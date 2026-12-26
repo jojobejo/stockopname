@@ -4,7 +4,7 @@
 
 1. Buka katalog Master Barang, termasuk tab katalog pada Master Opname.
 2. Klik card **Impor CSV** atau tombol **Impor CSV** pada header card data.
-3. Modal menampilkan status impor saat ini dan formulir upload. Pilih CSV UTF-8 maksimal5MiB/10000rows. Nama dan ukuran file tampil setelah dipilih. P/L/T file tetap diabaikan.
+3. Modal menampilkan status impor saat ini dan formulir upload. Pilih CSV UTF-8 maksimal5MiB/10000rows. Nama dan ukuran file tampil setelah dipilih. Sejak 26 Desember 2026, P/L/T/dimensi file ikut diimpor jika valid; lihat [panduan ukuran](impor-csv-zahir-dimensi.md).
 4. Klik **Validasi dan preview**. Tunggu progres upload dan validasi; tombol tidak dapat diklik berulang saat proses berjalan.
 5. Periksa laporan dalam modal. Jika ada error/konflik, perbaiki file dan upload ulang. Belum ada data referensi yang diaktifkan pada tahap preview.
 6. Pastikan ekspor lengkap untuk cakupan yang tertera, centang konfirmasi lalu klik **Konfirmasi impor CSV**. Jangan menutup modal saat request berjalan.
