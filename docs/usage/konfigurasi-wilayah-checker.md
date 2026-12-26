@@ -28,7 +28,7 @@ Satu lokasi boleh dicakup beberapa supervisor. Lokasi baru perlu ditambahkan ke 
 
 Pembagian awal berikut dapat diubah melalui pengaturan tersebut:
 
-Cakupan sudah disesuaikan: supervisor1 wilayah 1–2, supervisor2 wilayah 3–4, supervisor3 wilayah 5–7, supervisor4 wilayah 8–9, supervisor5 wilayah 10–12, supervisor6 (Diana) wilayah 13, supervisor7 wilayah 14–15. Akun `supervisor` (Admin Supervisor) mencakup seluruh wilayah 1–15. Muat ulang halaman **Supervisi Opname** untuk membaca cakupan terbaru. Username dan password tetap.
+Cakupan terbaru per 25 Desember 2026: supervisor1 wilayah 1–4, supervisor2 wilayah 5–7, supervisor3 wilayah 8–10, supervisor4 wilayah 11–13, supervisor7 wilayah 14–15. Cakupan supervisor5 dan supervisor6 dikosongkan sehingga keduanya tidak ditugaskan. Akun `supervisor` (Admin Supervisor) tetap mencakup seluruh wilayah 1–15. Muat ulang halaman **Supervisi Opname** untuk membaca cakupan terbaru. Password supervisor tetap `1234`. Pengosongan supervisor5–6 diterapkan melalui pembaruan database yang diminta pemilik; formulir pengaturan biasa tetap mensyaratkan minimal satu lokasi.
 
 ## Checker
 
@@ -61,8 +61,8 @@ Checker dengan dua penugasan memakai akun sesuai lokasi:
 
 | Checker | Penugasan pertama | Penugasan kedua |
 |---|---|---|
-| Ahmad | `ahmad`: Tim 1, wilayah 10 | `ahmad_w14`: Tim 2, wilayah 14 |
-| Anam | `anam`: Tim 1, wilayah 13 | `anam_w15`: Tim 1, wilayah 15 |
-| Lia | `lia`: Tim 1, wilayah 7 | `lia_w15`: Tim 2, wilayah 15 |
+| Ahmad | `ahmad`: Tim 1, wilayah 10 | `ahmad14`: Tim 2, wilayah 14 |
+| Anam | `anam`: Tim 1, wilayah 13 | `anam15`: Tim 1, wilayah 15 |
+| Lia | `lia`: Tim 1, wilayah 7 | `lia15`: Tim 2, wilayah 15 |
 
-`nila` adalah checker Tim 1 wilayah 9; `nia` adalah checker Tim 1 wilayah 14. Akun pelaksana tidak ditambahkan.
+`nila` adalah checker Tim 1 wilayah 9; `nila14` adalah username petugas Nia, Tim 1 wilayah 14, menggantikan `nia`. Nama petugas tetap Nia. Petugas dengan username yang diganti perlu logout dan login menggunakan username baru. Password tetap `1234`. Tidak ada akun baru yang ditambahkan.

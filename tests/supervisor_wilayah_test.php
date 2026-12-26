@@ -22,7 +22,7 @@ $controller->stockopname = $model;
 $controller->session = new SupervisorCoverageSession();
 $method = new ReflectionMethod($controller, 'supervisor_profile_and_wilayah_ids');
 $method->setAccessible(true);
-$scopes = [[1,2], [3,4], [5,6,7], [8,9], [10,11,12], [13], [14,15]];
+$scopes = [[1,2,3,4], [5,6,7], [8,9,10], [11,12,13], [], [], [14,15]];
 $covered = [];
 foreach (array_merge($scopes, [range(1,15)]) as $index => $expected) {
     $username = $index < 7 ? 'supervisor' . ($index + 1) : 'supervisor';

@@ -2145,6 +2145,50 @@ class C_Stockopname extends CI_Controller
         return $this->json(!empty($result['status']), $result['message'] ?? 'Sinkronisasi selesai.', $result['data'] ?? []);
     }
 
+    public function ajax_master_duplicates_list()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        return $this->json(true, 'Daftar duplikasi master opname.', $this->duplicates->listing($this->input->get('page')));
+    }
+
+    public function ajax_master_duplicates_bulk_preview()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        $plan = $this->duplicates->bulk_plan();
+        if (!$plan) { return $this->json(false, 'Gagal menghitung duplikasi. Silakan coba lagi.'); }
+        $token = bin2hex(random_bytes(24));
+        $this->session->set_userdata('master_duplicates_bulk', ['token' => $token, 'fingerprint' => $plan['fingerprint'], 'expires' => time() + 600]);
+        return $this->json(true, 'Jumlah duplikasi terbaru.', ['groups' => $plan['groups'], 'deleted' => $plan['deleted'], 'preview_token' => $token]);
+    }
+
+    public function ajax_master_duplicates_bulk_resolve()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        if (!$this->master_action_allowed()) { $this->output->set_status_header(403); return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $preview = $this->session->userdata('master_duplicates_bulk');
+        if (!is_array($preview) || ($preview['expires'] ?? 0) < time()
+            || !hash_equals((string)($preview['token'] ?? ''), (string)$this->input->post('preview_token', true))) {
+            return $this->json(false, 'Konfirmasi tidak valid atau kedaluwarsa. Periksa jumlah duplikasi lagi.');
+        }
+        $this->session->unset_userdata('master_duplicates_bulk');
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        $result = $this->duplicates->resolve_all($preview['fingerprint'], (string)$this->session->userdata('username'));
+        return $this->json($result['status'], $result['message'], $result['data'] ?? []);
+    }
+
+    public function ajax_master_duplicates_resolve()
+    {
+        if (!$this->is_superadmin()) { $this->output->set_status_header(403); return $this->json(false, 'Akses hanya untuk Superadmin.'); }
+        if (!$this->master_action_allowed()) { $this->output->set_status_header(403); return $this->json(false, 'Request atau token keamanan tidak valid.'); }
+        $ids = $this->input->post('member_ids');
+        if (!is_array($ids)) { return $this->json(false, 'Daftar anggota duplikasi tidak valid.'); }
+        $this->load->model('admin/M_Stockopname_duplicates', 'duplicates');
+        $result = $this->duplicates->resolve((int)$this->input->post('keep_id'), $ids, (string)$this->session->userdata('username'));
+        return $this->json($result['status'], $result['message'], $result['data'] ?? []);
+    }
+
     public function ajax_master_delete_count()
     {
         $this->require_superadmin_master_opname();

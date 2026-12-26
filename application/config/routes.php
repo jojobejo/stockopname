@@ -638,3 +638,8 @@ $route['admin/stockopname/master_opname/master-qty-zero/list'] = 'admin/C_Stocko
 $route['admin/stockopname/master_opname/master-qty-zero/import'] = 'admin/C_Stockopname/ajax_qty_zero_import';
 $route['admin/stockopname/master_opname/master-qty-zero/template'] = 'admin/C_Stockopname/qty_zero_template';
 $route['admin/stockopname/master_opname/master-qty-zero/export-excel'] = 'admin/C_Stockopname/qty_zero_export';
+
+$route['admin/stockopname/master_opname/duplicates/list'] = 'admin/C_Stockopname/ajax_master_duplicates_list';
+$route['admin/stockopname/master_opname/duplicates/resolve'] = 'admin/C_Stockopname/ajax_master_duplicates_resolve';
+$route['admin/stockopname/master_opname/duplicates/bulk-preview'] = 'admin/C_Stockopname/ajax_master_duplicates_bulk_preview';
+$route['admin/stockopname/master_opname/duplicates/bulk-resolve'] = 'admin/C_Stockopname/ajax_master_duplicates_bulk_resolve';

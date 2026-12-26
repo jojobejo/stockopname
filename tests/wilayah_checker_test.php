@@ -18,11 +18,13 @@ $model = new M_Wilayah(); $model->db = $connection;
 $auth = new M_Auth(); $auth->db = $connection;
 $roster = json_decode(file_get_contents(__DIR__ . '/../database/seeds/wilayah_checker_20261216.json'), true);
 $seen = []; $count = 0;
+$usernameOverrides = json_decode(file_get_contents(__DIR__ . '/../database/seeds/opname_username_overrides.json'), true);
 foreach ($roster as [$id, $location, $one, $two]) {
     $saved = $connection->get_where('tb_wilayah', ['id' => $id])->row_array();
     wilayahCheck($saved['nama_wilayah'] === $location, 'Nama lokasi #' . $id);
     foreach ([1 => $one, 2 => $two] as $team => $name) {
         $base = strtolower($name); $username = isset($seen[$base]) ? $base . '_w' . $id : $base; $seen[$base] = true;
+        $username = $usernameOverrides[$id . ':' . $team] ?? $username;
         $candidates = $auth->get_auth_candidates($username);
         $user = $candidates[0] ?? null;
         wilayahCheck(count($candidates) === 1 && $user && $auth->verify_password('1234', $user->password)
@@ -44,6 +46,6 @@ try {
     wilayahCheck($model->save('', strtolower($name)) !== null, 'Tolak duplikat tanpa membedakan kapital');
     $rows = $model->all();
     $wilayah15 = array_values(array_filter($rows, function($r) { return (int)$r['id'] === 15; }))[0];
-    wilayahCheck(in_array('anam_w15', array_column($wilayah15['tim_1'], 'username')) && in_array('lia_w15', array_column($wilayah15['tim_2'], 'username')), 'Daftar checker dikelompokkan menurut tim dan lokasi');
+    wilayahCheck(in_array('anam15', array_column($wilayah15['tim_1'], 'username')) && in_array('lia15', array_column($wilayah15['tim_2'], 'username')), 'Daftar checker dikelompokkan menurut tim dan lokasi');
 } finally { $connection->trans_rollback(); }
 echo "Selesai; perubahan uji di-rollback.\n";

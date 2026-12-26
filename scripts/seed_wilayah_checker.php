@@ -11,12 +11,14 @@ $conn->set_charset('utf8mb4');
 $quote = function ($value) use ($conn) { return "'" . $conn->real_escape_string($value) . "'"; };
 $rows = json_decode(file_get_contents(__DIR__ . '/../database/seeds/wilayah_checker_20261216.json'), true, 512, JSON_THROW_ON_ERROR);
 $queries = []; $accounts = []; $seen = [];
+$usernameOverrides = json_decode(file_get_contents(__DIR__ . '/../database/seeds/opname_username_overrides.json'), true, 512, JSON_THROW_ON_ERROR);
 foreach ($rows as $row) {
     [$id, $location, $one, $two] = $row;
     $queries[] = 'INSERT INTO tb_wilayah (id,nama_wilayah) VALUES (' . $id . ',' . $quote($location) . ') ON DUPLICATE KEY UPDATE nama_wilayah=VALUES(nama_wilayah)';
     foreach ([1 => $one, 2 => $two] as $team => $name) {
         $base = strtolower($name);
         $username = isset($seen[$base]) ? $base . '_w' . $id : $base;
+        $username = $usernameOverrides[$id . ':' . $team] ?? $username;
         $seen[$base] = true;
         $accounts[] = ['username' => $username, 'nama' => $name, 'tim' => $team, 'wilayah' => $id, 'lokasi' => $location];
         $existing = $conn->query('SELECT * FROM tb_karyawan WHERE LOWER(username)=' . $quote($username))->fetch_all(MYSQLI_ASSOC);

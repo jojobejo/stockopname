@@ -68,9 +68,17 @@ $isQtyZeroPage = !empty($is_qty_zero_page);
             <?php if ($isSuperadmin && !$isQtyZeroPage) : ?>
                 <li class="nav-item"><a class="nav-link" id="tab-master-qty-zero" data-toggle="tab" href="#data-master-qty-zero" role="tab" aria-controls="data-master-qty-zero" aria-selected="false">Data Master Opname Qty 0</a></li>
             <?php endif; ?>
+            <?php if ($isSuperadmin && !$isQtyZeroPage) : ?>
+                <li class="nav-item"><a class="nav-link" id="tab-master-duplicates" data-toggle="tab" href="#data-master-duplicates" role="tab" aria-controls="data-master-duplicates" aria-selected="false">Duplikasi Master Opname</a></li>
+            <?php endif; ?>
         </ul></nav>
         <?php endif; ?>
         <div class="tab-content">
+        <?php if ($isSuperadmin && !$isQtyZeroPage) : ?>
+        <div class="tab-pane fade" id="data-master-duplicates" role="tabpanel" aria-labelledby="tab-master-duplicates">
+            <?php $this->load->view('content/admin/stockopname_duplicates', ['master_action_token' => $master_action_token ?? '']); ?>
+        </div>
+        <?php endif; ?>
         <?php if ($isSuperadmin && !$isQtyZeroPage) : ?>
         <div class="tab-pane fade" id="data-master-qty-zero" role="tabpanel" aria-labelledby="tab-master-qty-zero">
             <?php $this->load->view('content/admin/stockopname_master_qty_zero', ['master_action_token'=>$master_action_token ?? '']); ?>
